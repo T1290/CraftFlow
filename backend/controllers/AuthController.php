@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Controller;
+use App\Core\Response;
+use App\Core\Database;
+use Doctrine\DBAL\Exception as DBALException;
+
+/**
+ * Auth Controller
+ *
+ * Handles user authentication: login, registration, logout, and profile.
+ */
+class AuthController extends Controller
+{
+    public function login(): void
+    {
+        if ($this->isAuthenticated()) {
+            $this->response->error('Already logged in', Response::BAD_REQUEST);
+            return;
+        }
+
+        $username = $this->input('username');
+        $password = $this->input('password');
+
+        if (!$username || !$password) {
+            $this->response->error('Username and password are required', Response::UNPROCESSABLE_ENTITY);
+            return;
+        }
+
+        try {
+            $conn = Database::getConnection();
+            $user = $conn->fetchAssociative(
+                'SELECT * FROM users WHERE username = ? AND account_status = ?',
+                [$username, 'ACTIVE']
+            );
+
+            if (!$user || !password_verify($password, $user['password_hash'])) {
+                $this->response->error('Invalid credentials', Response::UNAUTHORIZED);
+                return;
+            }
+
+            $userData = [
+                'user_id' => (int) $user['user_id'],
+                'full_name' => $user['full_name'],
+                'username' => $user['username'],
+                'role' => $user['role'],
+                'account_status' => $user['account_status'],
+            ];
+
+            $this->app->setUser($userData);
+
+            // Audit log: login
+            $this->logAudit($user['user_id'], 'LOGIN', 'user', (int) $user['user_id']);
+
+            $this->response->success([
+                'user' => $userData,
+                'token' => session_id(),
+            ], 'Login successful');
+        } catch (DBALException $e) {
+            $this->response->error('Login failed', Response::INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function register(): void
+    {
+        $fullName = $this->input('full_name');
+        $username = $this->input('username');
+        $email = $this->input('email');
+        $phoneNumber = $this->input('phone_number');
+        $password = $this->input('password');
+        $role = $this->input('role', 'CUSTOMER');
+
+        if (!$fullName || !$username || !$password) {
+            $this->response->error('Full name, username, and password are required', Response::UNPROCESSABLE_ENTITY);
+            return;
+        }
+
+        if (strlen($password) < 6) {
+            $this->response->error('Password must be at least 6 characters', Response::UNPROCESSABLE_ENTITY);
+            return;
+        }
+
+        if (!in_array($role, ['CUSTOMER', 'WORKER', 'MANAGER'], true)) {
+            $role = 'CUSTOMER';
+        }
+
+        try {
+            $conn = Database::getConnection();
+
+            // Check for duplicate username
+            $existing = $conn->fetchAssociative(
+                'SELECT user_id FROM users WHERE username = ?',
+                [$username]
+            );
+            if ($existing) {
+                $this->response->error('Username already exists', Response::UNPROCESSABLE_ENTITY, ['username' => 'Duplicate']);
+                return;
+            }
+
+            // Check for duplicate email
+            if ($email) {
+                $existingEmail = $conn->fetchAssociative(
+                    'SELECT user_id FROM users WHERE email = ?',
+                    [$email]
+                );
+                if ($existingEmail) {
+                    $this->response->error('Email already exists', Response::UNPROCESSABLE_ENTITY, ['email' => 'Duplicate']);
+                    return;
+                }
+            }
+
+            $conn->executeStatement(
+                'INSERT INTO users (full_name, username, email, phone_number, password_hash, role, account_status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $fullName,
+                    $username,
+                    $email ?: null,
+                    $phoneNumber ?: null,
+                    password_hash($password, PASSWORD_DEFAULT),
+                    $role,
+                    'ACTIVE',
+                ]
+            );
+
+            $userId = (int) $conn->lastInsertId('users');
+
+            // Audit log: CREATE user
+            $this->logAudit($userId, 'CREATE', 'user', $userId);
+
+            $this->response->success([
+                'user_id' => $userId,
+                'username' => $username,
+                'role' => $role,
+            ], 'Registration successful', Response::CREATED);
+        } catch (DBALException $e) {
+            $this->response->error('Registration failed', Response::INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    public function logout(): void
+    {
+        if ($this->isAuthenticated()) {
+            $userId = $this->getUserId();
+            $this->logAudit($userId, 'LOGOUT', 'user', $userId ?? 0);
+            $this->app->clearUser();
+        }
+
+        $this->response->success(null, 'Logged out successfully');
+    }
+
+    public function me(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->response->error('Authentication required', Response::UNAUTHORIZED);
+            return;
+        }
+
+        $this->response->success($this->user, 'User profile retrieved');
+    }
+
+    private function logAudit(?int $userId, string $action, string $entityType, int $entityId): void
+    {
+        try {
+            $conn = Database::getConnection();
+            $conn->executeStatement(
+                'INSERT INTO audit_logs (user_id, action, entity_type, entity_id, ip_address, user_agent)
+                 VALUES (?, ?, ?, ?, ?, ?)',
+                [
+                    $userId,
+                    $action,
+                    $entityType,
+                    $entityId,
+                    $_SERVER['REMOTE_ADDR'] ?? null,
+                    $_SERVER['HTTP_USER_AGENT'] ?? null,
+                ]
+            );
+        } catch (\Throwable $e) {
+            error_log('Audit log failed: ' . $e->getMessage());
+        }
+    }
+}

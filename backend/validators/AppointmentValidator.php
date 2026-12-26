@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Validators;
+
+use App\Core\Request;
+
+/**
+ * Appointment Validator
+ *
+ * Validates appointment input data for creation, update, rescheduling, etc.
+ */
+class AppointmentValidator
+{
+    /** @var array<string, string[]> Validation errors keyed by field */
+    private array $errors = [];
+
+    /**
+     * Validate appointment creation data.
+     */
+    public function validateCreate(Request $request): array
+    {
+        $this->errors = [];
+
+        $customerId = $request->getInput('customer_id');
+        $serviceId = $request->getInput('service_id');
+        $appointmentDate = $request->getInput('appointment_date');
+        $startTime = $request->getInput('start_time');
+        $endTime = $request->getInput('end_time');
+        $purpose = $request->getInput('purpose');
+        $description = $request->getInput('description');
+        $assignedUserId = $request->getInput('assigned_user_id');
+
+        // Required fields
+        if (!$customerId || !is_numeric($customerId)) {
+            $this->errors['customer_id'][] = 'Customer ID is required and must be numeric';
+        }
+        if (!$serviceId || !is_numeric($serviceId)) {
+            $this->errors['service_id'][] = 'Service ID is required and must be numeric';
+        }
+        if (!$appointmentDate) {
+            $this->errors['appointment_date'][] = 'Appointment date is required';
+        } elseif (!$this->isValidDate($appointmentDate)) {
+            $this->errors['appointment_date'][] = 'Invalid date format (use YYYY-MM-DD)';
+        } elseif (!$this->isFutureDate($appointmentDate)) {
+            $this->errors['appointment_date'][] = 'Appointment date cannot be in the past';
+        }
+        if (!$startTime) {
+            $this->errors['start_time'][] = 'Start time is required';
+        } elseif (!$this->isValidTime($startTime)) {
+            $this->errors['start_time'][] = 'Invalid start time format (use HH:MM:SS)';
+        }
+        if (!$endTime) {
+            $this->errors['end_time'][] = 'End time is required';
+        } elseif (!$this->isValidTime($endTime)) {
+            $this->errors['end_time'][] = 'Invalid end time format (use HH:MM:SS)';
+        }
+        if (!$purpose || trim($purpose) === '') {
+            $this->errors['purpose'][] = 'Purpose is required';
+        } elseif (strlen($purpose) > 200) {
+            $this->errors['purpose'][] = 'Purpose must not exceed 200 characters';
+        }
+
+        // End time must be after start time
+        if ($startTime && $endTime && $this->isValidTime($startTime) && $this->isValidTime($endTime)) {
+            if ($endTime <= $startTime) {
+                $this->errors['end_time'][] = 'End time must be later than start time';
+            }
+        }
+
+        // Description length
+        if ($description !== null && strlen($description) > 65535) {
+            $this->errors['description'][] = 'Description is too long';
+        }
+
+        return $this->errors;
+    }
+
+    /**
+     * Validate appointment status update data.
+     */
+    public function validateStatusUpdate(string $status): array
+    {
+        $this->errors = [];
+
+        $validStatuses = ['PENDING', 'CONFIRMED', 'REJECTED', 'RESCHEDULE_REQUESTED', 'CANCELLED', 'COMPLETED', 'NO_SHOW'];
+
+        if (!$status || !in_array($status, $validStatuses, true)) {
+            $this->errors['status'][] = 'Invalid status. Must be one of: ' . implode(', ', $validStatuses);
+        }
+
+        return $this->errors;
+    }
+
+    /**
+     * Validate reschedule data.
+     */
+    public function validateReschedule(Request $request): array
+    {
+        $this->errors = [];
+
+        $appointmentDate = $request->getInput('appointment_date');
+        $startTime = $request->getInput('start_time');
+        $endTime = $request->getInput('end_time');
+
+        if (!$appointmentDate || !$this->isValidDate($appointmentDate)) {
+            $this->errors['appointment_date'][] = 'Valid appointment date is required';
+        } elseif (!$this->isFutureDate($appointmentDate)) {
+            $this->errors['appointment_date'][] = 'Appointment date cannot be in the past';
+        }
+        if (!$startTime || !$this->isValidTime($startTime)) {
+            $this->errors['start_time'][] = 'Valid start time is required';
+        }
+        if (!$endTime || !$this->isValidTime($endTime)) {
+            $this->errors['end_time'][] = 'Valid end time is required';
+        }
+
+        if ($startTime && $endTime && $this->isValidTime($startTime) && $this->isValidTime($endTime)) {
+            if ($endTime <= $startTime) {
+                $this->errors['end_time'][] = 'End time must be later than start time';
+            }
+        }
+
+        return $this->errors;
+    }
+
+    /**
+     * Validate service data.
+     */
+    public function validateService(Request $request): array
+    {
+        $this->errors = [];
+
+        $name = $request->getInput('service_name');
+        $duration = $request->getInput('duration_minutes');
+        $description = $request->getInput('description');
+
+        if (!$name || trim($name) === '') {
+            $this->errors['service_name'][] = 'Service name is required';
+        } elseif (strlen($name) > 100) {
+            $this->errors['service_name'][] = 'Service name must not exceed 100 characters';
+        }
+        if (!$duration || !is_numeric($duration) || (int) $duration <= 0) {
+            $this->errors['duration_minutes'][] = 'Duration must be a positive number';
+        }
+        if ($description !== null && strlen($description) > 65535) {
+            $this->errors['description'][] = 'Description is too long';
+        }
+
+        return $this->errors;
+    }
+
+    /**
+     * Check if a string is a valid date (YYYY-MM-DD).
+     */
+    private function isValidDate(string $date): bool
+    {
+        $d = \DateTime::createFromFormat('Y-m-d', $date);
+        return $d !== false && $d->format('Y-m-d') === $date;
+    }
+
+    /**
+     * Check if a date is today or in the future.
+     */
+    private function isFutureDate(string $date): bool
+    {
+        $today = (new \DateTime())->format('Y-m-d');
+        return $date >= $today;
+    }
+
+    /**
+     * Check if a string is a valid time (HH:MM:SS).
+     */
+    private function isValidTime(string $time): bool
+    {
+        $t = \DateTime::createFromFormat('H:i:s', $time);
+        return $t !== false && $t->format('H:i:s') === $time;
+    }
+
+    public function hasErrors(): bool
+    {
+        return count($this->errors) > 0;
+    }
+}

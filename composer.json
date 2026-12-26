@@ -1,0 +1,21 @@
+
+{
+    "name": "craftflow/local-workshop-management-system",
+    "description": "A web-based management system for local workshops, including furniture makers, carpenters, and tailors.",
+    "type": "project",
+    "require": {
+        "php": "^8.2",
+        "vlucas/phpdotenv": "^5.6",
+        "doctrine/orm": "^3.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Core\\": "backend/core/",
+            "App\\": "backend/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}

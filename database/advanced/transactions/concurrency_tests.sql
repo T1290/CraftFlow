@@ -1,0 +1,5 @@
+﻿-- Concurrency tests
+SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+START TRANSACTION;
+SELECT quantity_available FROM materials WHERE material_id = 1 FOR UPDATE;
+COMMIT;

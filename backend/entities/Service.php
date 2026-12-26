@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entities;
+
+/**
+ * Service entity - represents an available workshop service (consultation, measurement, etc.).
+ */
+class Service
+{
+    public ?int $id = null;
+    public string $name;
+    public ?string $description = null;
+    public int $durationMinutes = 60;
+    public bool $isActive = true;
+    public ?string $createdAt = null;
+
+    public function __construct(
+        string $name,
+        int $durationMinutes = 60,
+        ?string $description = null,
+        bool $isActive = true
+    ) {
+        $this->name = $name;
+        $this->durationMinutes = $durationMinutes;
+        $this->description = $description;
+        $this->isActive = $isActive;
+    }
+
+    public function toArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'service_name' => $this->name,
+            'description' => $this->description,
+            'duration_minutes' => $this->durationMinutes,
+            'is_active' => $this->isActive ? 1 : 0,
+            'created_at' => $this->createdAt,
+        ];
+    }
+
+    public static function fromArray(array $data): self
+    {
+        $service = new self(
+            $data['service_name'],
+            (int) ($data['duration_minutes'] ?? 60),
+            $data['description'] ?? null,
+            (bool) ($data['is_active'] ?? true)
+        );
+        $service->id = $data['id'] ?? null;
+        $service->createdAt = $data['created_at'] ?? null;
+        return $service;
+    }
+}

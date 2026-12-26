@@ -1,0 +1,644 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Database;
+use App\Entities\Appointment;
+use App\Entities\AppointmentStatusHistory;
+use App\Repositories\AppointmentRepository;
+use App\Repositories\AppointmentStatusHistoryRepository;
+use App\Repositories\ServiceRepository;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DBALException;
+
+/**
+ * Appointment Service
+ *
+ * Implements all appointment business logic including:
+ * creation, approval, rejection, rescheduling, cancellation,
+ * completion, no-show recording, worker assignment, and availability checks.
+ */
+class AppointmentService
+{
+    private AppointmentRepository $appointmentRepo;
+    private AppointmentStatusHistoryRepository $historyRepo;
+    private ServiceRepository $serviceRepo;
+    private Connection $db;
+
+    public function __construct()
+    {
+        $this->appointmentRepo = new AppointmentRepository();
+        $this->historyRepo = new AppointmentStatusHistoryRepository();
+        $this->serviceRepo = new ServiceRepository();
+        $this->db = Database::getConnection();
+    }
+
+    /**
+     * Get all appointments with optional filters.
+     */
+    public function getAll(?string $status = null, ?string $date = null, ?int $customerId = null, ?int $workerId = null): array
+    {
+        return $this->appointmentRepo->findAll($status, $date, $customerId, $workerId);
+    }
+
+    /**
+     * Get appointment by ID with customer ownership check.
+     */
+    public function getById(int $id, ?int $customerId = null): ?Appointment
+    {
+        $appointment = $this->appointmentRepo->findById($id);
+
+        if (!$appointment) {
+            return null;
+        }
+
+        // If customerId is provided, ensure ownership
+        if ($customerId !== null && $appointment->customerId !== $customerId) {
+            return null;
+        }
+
+        return $appointment;
+    }
+
+    /**
+     * Create a new appointment.
+     *
+     * @throws \InvalidArgumentException if validation or business rules fail
+     * @throws \Doctrine\DBAL\Exception if database operation fails
+     */
+    public function create(array $data): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            // Validate service exists
+            $service = $this->serviceRepo->findById((int) $data['service_id']);
+            if (!$service || !$service->isActive) {
+                throw new \InvalidArgumentException('Service not found or inactive');
+            }
+
+            // Check for workshop-wide conflicts (if no worker assigned yet)
+            if (empty($data['assigned_user_id'])) {
+                if ($this->appointmentRepo->hasWorkshopConflict(
+                    $data['appointment_date'],
+                    $data['start_time'],
+                    $data['end_time']
+                )) {
+                    throw new \InvalidArgumentException('The requested time slot is not available');
+                }
+            } else {
+                // Check worker-specific conflict
+                if ($this->appointmentRepo->hasConflict(
+                    (int) $data['assigned_user_id'],
+                    $data['appointment_date'],
+                    $data['start_time'],
+                    $data['end_time']
+                )) {
+                    throw new \InvalidArgumentException('The selected worker is not available at this time');
+                }
+            }
+
+            // Determine creation source
+            $creationSource = $data['creation_source'] ?? 'CUSTOMER';
+            if (!in_array($creationSource, ['CUSTOMER', 'MANAGER'], true)) {
+                $creationSource = 'CUSTOMER';
+            }
+
+            // Customer-created appointments start as PENDING
+            // Manager-created appointments can be CONFIRMED directly
+            $status = ($creationSource === 'MANAGER') ? 'CONFIRMED' : 'PENDING';
+
+            $appointment = new Appointment(
+                customerId: (int) $data['customer_id'],
+                serviceId: (int) $data['service_id'],
+                createdBy: (int) $data['created_by'],
+                creationSource: $creationSource,
+                appointmentDate: $data['appointment_date'],
+                startTime: $data['start_time'],
+                endTime: $data['end_time'],
+                purpose: $data['purpose'],
+                assignedUserId: $data['assigned_user_id'] ?? null,
+                description: $data['description'] ?? null,
+                status: $status,
+                managerNotes: $data['manager_notes'] ?? null,
+            );
+
+            $appointmentId = $this->appointmentRepo->create($appointment);
+            $appointment->id = $appointmentId;
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $appointmentId,
+                oldStatus: null,
+                newStatus: $status,
+                changedBy: (int) $data['created_by'],
+                changeReason: 'Appointment created',
+                newDate: $data['appointment_date'],
+                newStartTime: $data['start_time'],
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Approve a pending appointment (Manager only).
+     */
+    public function approve(int $id, int $managerId, ?string $notes = null): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            if ($appointment->status !== 'PENDING') {
+                throw new \InvalidArgumentException('Only pending appointments can be approved');
+            }
+
+            // Check worker availability if assigning
+            if ($appointment->assignedUserId !== null) {
+                if ($this->appointmentRepo->hasConflict(
+                    $appointment->assignedUserId,
+                    $appointment->appointmentDate,
+                    $appointment->startTime,
+                    $appointment->endTime,
+                    $id
+                )) {
+                    throw new \InvalidArgumentException('The assigned worker is not available at this time');
+                }
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->status = 'CONFIRMED';
+            if ($notes !== null) {
+                $appointment->managerNotes = $notes;
+            }
+
+            $this->appointmentRepo->update($appointment);
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $managerId,
+                oldStatus: $oldStatus,
+                newStatus: 'CONFIRMED',
+                changeReason: 'Appointment approved by manager',
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Reject an appointment (Manager only).
+     */
+    public function reject(int $id, int $managerId, string $reason): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            if ($appointment->status !== 'PENDING' && $appointment->status !== 'RESCHEDULE_REQUESTED') {
+                throw new \InvalidArgumentException('Only pending or reschedule-requested appointments can be rejected');
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->status = 'REJECTED';
+            $appointment->managerNotes = $reason;
+
+            $this->appointmentRepo->update($appointment);
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $managerId,
+                oldStatus: $oldStatus,
+                newStatus: 'REJECTED',
+                changeReason: 'Appointment rejected: ' . $reason,
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Request or perform rescheduling.
+     *
+     * If $customerId is provided, this is a customer request (status -> RESCHEDULE_REQUESTED).
+     * If $managerId is provided, this is a manager direct reschedule (status -> CONFIRMED).
+     */
+    public function reschedule(int $id, array $data, ?int $customerId = null, ?int $managerId = null): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            // Customer can only request reschedule on their own appointment
+            if ($customerId !== null && $appointment->customerId !== $customerId) {
+                throw new \InvalidArgumentException('Access denied');
+            }
+
+            // Check availability for new time slot
+            $workerId = $appointment->assignedUserId ?? ($data['assigned_user_id'] ?? null);
+            if ($workerId !== null) {
+                if ($this->appointmentRepo->hasConflict(
+                    (int) $workerId,
+                    $data['appointment_date'],
+                    $data['start_time'],
+                    $data['end_time'],
+                    $id
+                )) {
+                    throw new \InvalidArgumentException('The selected worker is not available at the new time');
+                }
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            // Update appointment scheduling
+            $this->appointmentRepo->reschedule(
+                $id,
+                $data['appointment_date'],
+                $data['start_time'],
+                $data['end_time']
+            );
+
+            if (isset($data['assigned_user_id'])) {
+                $this->appointmentRepo->assignWorker($id, (int) $data['assigned_user_id']);
+            }
+
+            // Determine new status
+            if ($managerId !== null) {
+                $newStatus = 'CONFIRMED';
+                $changeReason = 'Appointment rescheduled by manager';
+            } else {
+                $newStatus = 'RESCHEDULE_REQUESTED';
+                $changeReason = 'Reschedule requested by customer';
+            }
+
+            $appointment->appointmentDate = $data['appointment_date'];
+            $appointment->startTime = $data['start_time'];
+            $appointment->endTime = $data['end_time'];
+            $appointment->status = $newStatus;
+
+            if (isset($data['assigned_user_id'])) {
+                $appointment->assignedUserId = (int) $data['assigned_user_id'];
+            }
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $managerId ?? $customerId,
+                oldStatus: $oldStatus,
+                newStatus: $newStatus,
+                changeReason: $changeReason,
+                oldDate: $oldDate,
+                newDate: $data['appointment_date'],
+                oldStartTime: $oldStartTime,
+                newStartTime: $data['start_time'],
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $this->appointmentRepo->findById($id) ?? $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Cancel an appointment (Customer or Manager).
+     */
+    public function cancel(int $id, int $userId, string $userRole, ?string $reason = null): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            // Customer can only cancel their own appointments
+            if ($userRole === 'CUSTOMER' && $appointment->customerId !== $userId) {
+                throw new \InvalidArgumentException('Access denied: cannot cancel another customer\'s appointment');
+            }
+
+            // Only allow cancelling non-terminal statuses
+            $terminalStatuses = ['COMPLETED', 'NO_SHOW', 'CANCELLED'];
+            if (in_array($appointment->status, $terminalStatuses, true)) {
+                throw new \InvalidArgumentException('Cannot cancel a ' . strtolower($appointment->status) . ' appointment');
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->status = 'CANCELLED';
+            if ($reason !== null) {
+                $appointment->managerNotes = ($appointment->managerNotes ?? '') . "\nCancellation reason: " . $reason;
+            }
+
+            $this->appointmentRepo->update($appointment);
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $userId,
+                oldStatus: $oldStatus,
+                newStatus: 'CANCELLED',
+                changeReason: 'Appointment cancelled' . ($reason ? ': ' . $reason : ''),
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Mark appointment as completed (Manager or Worker).
+     */
+    public function complete(int $id, int $userId, string $userRole): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            // Workers can only complete their own assigned appointments
+            if ($userRole === 'WORKER' && ($appointment->assignedUserId ?? null) !== $userId) {
+                throw new \InvalidArgumentException('Access denied: can only complete your own assigned appointments');
+            }
+
+            if ($appointment->status !== 'CONFIRMED') {
+                throw new \InvalidArgumentException('Only confirmed appointments can be completed');
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->status = 'COMPLETED';
+
+            $this->appointmentRepo->update($appointment);
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $userId,
+                oldStatus: $oldStatus,
+                newStatus: 'COMPLETED',
+                changeReason: 'Appointment completed',
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Record a customer no-show (Manager only).
+     */
+    public function recordNoShow(int $id, int $managerId): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            if ($appointment->status !== 'CONFIRMED') {
+                throw new \InvalidArgumentException('Only confirmed appointments can be marked as no-show');
+            }
+
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->status = 'NO_SHOW';
+
+            $this->appointmentRepo->update($appointment);
+
+            // Record status history
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $managerId,
+                oldStatus: $oldStatus,
+                newStatus: 'NO_SHOW',
+                changeReason: 'Customer no-show recorded',
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Assign a worker to an appointment (Manager only).
+     */
+    public function assignWorker(int $id, int $workerId, int $managerId): Appointment
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $appointment = $this->appointmentRepo->findById($id);
+            if (!$appointment) {
+                throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            // Check worker availability
+            if ($this->appointmentRepo->hasConflict(
+                $workerId,
+                $appointment->appointmentDate,
+                $appointment->startTime,
+                $appointment->endTime,
+                $id
+            )) {
+                throw new \InvalidArgumentException('The selected worker is not available at this time');
+            }
+
+            $oldWorkerId = $appointment->assignedUserId;
+            $oldStatus = $appointment->status;
+            $oldDate = $appointment->appointmentDate;
+            $oldStartTime = $appointment->startTime;
+
+            $appointment->assignedUserId = $workerId;
+            $this->appointmentRepo->assignWorker($id, $workerId);
+
+            // Record status history
+            $changeReason = $oldWorkerId === null
+                ? 'Worker assigned to appointment'
+                : 'Worker changed from ID ' . $oldWorkerId . ' to ID ' . $workerId;
+
+            $history = new AppointmentStatusHistory(
+                appointmentId: $id,
+                changedBy: $managerId,
+                oldStatus: $oldStatus,
+                newStatus: $appointment->status,
+                changeReason: $changeReason,
+                oldDate: $oldDate,
+                newDate: $appointment->appointmentDate,
+                oldStartTime: $oldStartTime,
+                newStartTime: $appointment->startTime,
+            );
+            $this->historyRepo->create($history);
+
+            $this->db->commit();
+
+            return $this->appointmentRepo->findById($id) ?? $appointment;
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Get appointment status history.
+     */
+    public function getHistory(int $appointmentId): array
+    {
+        return $this->historyRepo->findByAppointment($appointmentId);
+    }
+
+    /**
+     * Check availability for a time slot.
+     */
+    public function checkAvailability(
+        string $date,
+        string $startTime,
+        string $endTime,
+        ?int $workerId = null,
+        ?int $excludeAppointmentId = null
+    ): array {
+        $available = true;
+        $conflictReason = null;
+
+        if ($workerId !== null) {
+            if ($this->appointmentRepo->hasConflict(
+                $workerId,
+                $date,
+                $startTime,
+                $endTime,
+                $excludeAppointmentId
+            )) {
+                $available = false;
+                $conflictReason = 'The selected worker is already booked at this time';
+            }
+        } else {
+            if ($this->appointmentRepo->hasWorkshopConflict(
+                $date,
+                $startTime,
+                $endTime,
+                $excludeAppointmentId
+            )) {
+                $available = false;
+                $conflictReason = 'The requested time slot is not available';
+            }
+        }
+
+        return [
+            'available' => $available,
+            'reason' => $conflictReason,
+            'date' => $date,
+            'start_time' => $startTime,
+            'end_time' => $endTime,
+            'worker_id' => $workerId,
+        ];
+    }
+
+    /**
+     * Count appointments by status for dashboard.
+     */
+    public function getDashboardCounts(?int $customerId = null, ?int $workerId = null): array
+    {
+        return $this->appointmentRepo->countByStatus($customerId, $workerId);
+    }
+
+    /**
+     * Get today's appointments.
+     */
+    public function getToday(?int $workerId = null): array
+    {
+        return $this->appointmentRepo->getToday($workerId);
+    }
+}

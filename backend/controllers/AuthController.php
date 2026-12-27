@@ -228,7 +228,7 @@ class AuthController extends Controller
         }
 
         $this->response->success(
-            $this->user,
+            ['user' => $this->user],
             'User profile retrieved'
         );
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Entities;
 
 /**
- * Service entity - represents an available workshop service (consultation, measurement, etc.).
+ * Service entity - represents an available workshop service.
  */
 class Service
 {
@@ -43,15 +43,18 @@ class Service
     public static function fromArray(array $data): self
     {
         $service = new self(
-            $data['service_name'],
-            (int) ($data['duration_minutes'] ?? 60),
-            $data['description'] ?? null,
-            (bool) ($data['is_active'] ?? true)
+            name: $data['service_name'],
+            durationMinutes: (int) ($data['duration_minutes'] ?? 60),
+            description: $data['description'] ?? null,
+            isActive: (bool) ($data['is_active'] ?? true)
         );
-       $service->id = isset($data['service_id'])
-    ? (int) $data['service_id']
-    : (isset($data['id']) ? (int) $data['id'] : null);
+
+        $service->id = isset($data['service_id'])
+            ? (int) $data['service_id']
+            : (isset($data['id']) ? (int) $data['id'] : null);
+
         $service->createdAt = $data['created_at'] ?? null;
+
         return $service;
     }
 }

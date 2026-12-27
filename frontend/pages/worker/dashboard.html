@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WORKSHOP | Worker Dashboard</title>
+    <link rel="stylesheet" href="../../assets/css/manager.css">
+    <link rel="stylesheet" href="../../assets/css/worker.css">
+</head>
+<body class="worker-dashboard">
+
+    <div class="mgr-shell">
+
+        <!-- =========================================
+             SIDEBAR NAVIGATION
+        ========================================== -->
+        <aside class="mgr-sidebar" aria-label="Worker Navigation">
+
+            <div class="mgr-brand">
+                <h1>WORKSHOP</h1>
+                <p>Worker Dashboard</p>
+            </div>
+
+            <nav class="mgr-nav" id="worker-nav">
+                <button type="button" class="mgr-nav-item active" data-section="overview">Overview</button>
+                <button type="button" class="mgr-nav-item" data-section="appointments">My Appointments</button>
+                <button type="button" class="mgr-nav-item" data-section="today">Today's Work</button>
+                <button type="button" class="mgr-nav-item" data-section="completed">Completed Work</button>
+                <button type="button" class="mgr-nav-item" data-section="profile">My Profile</button>
+            </nav>
+
+            <div class="mgr-sidebar-footer">
+                <span class="mgr-role-badge">WORKER</span>
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="worker-logout-btn">
+                    Sign Out
+                </button>
+            </div>
+
+        </aside>
+
+        <!-- =========================================
+             MAIN CONTENT
+        ========================================== -->
+        <div class="mgr-main">
+
+            <!-- TOPBAR -->
+            <header class="mgr-topbar">
+
+                <div class="mgr-topbar-left">
+                    <button type="button" class="mgr-menu-btn" id="worker-menu-btn" aria-label="Toggle menu">
+                        Menu
+                    </button>
+
+                    <div>
+                        <h2 id="worker-page-title">Overview</h2>
+                        <p class="mgr-subtitle">Assigned schedule and daily tasks</p>
+                    </div>
+                </div>
+
+                <div class="mgr-topbar-actions">
+                    <div class="mgr-account-info">
+                        <span id="worker-user-name">Worker</span>
+                    </div>
+
+                    <button type="button" class="mgr-btn mgr-btn-outline" id="worker-refresh-btn">
+                        Refresh
+                    </button>
+                </div>
+
+            </header>
+
+            <!-- STATUS MESSAGE -->
+            <div class="mgr-banner hidden" id="worker-status-banner" role="status" aria-live="polite"></div>
+
+            <main class="mgr-content">
+
+                <!-- OVERVIEW -->
+                <section class="mgr-section active" id="section-overview" aria-label="Overview">
+
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Work Summary</h2>
+                            <p>Track today's assignments, upcoming bookings, and completed work.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-kpi-grid wrk-kpi-grid">
+                        <article class="mgr-kpi-card wrk-card-accent">
+                            <span class="wrk-label">Today's Appointments</span>
+                            <strong id="worker-today-count">--</strong>
+                            <small class="wrk-hint">Scheduled today</small>
+                        </article>
+
+                        <article class="mgr-kpi-card">
+                            <span class="wrk-label">Upcoming Appointments</span>
+                            <strong id="worker-upcoming-count">--</strong>
+                            <small class="wrk-hint">On the calendar</small>
+                        </article>
+
+                        <article class="mgr-kpi-card">
+                            <span class="wrk-label">Completed Work</span>
+                            <strong id="worker-completed-count">--</strong>
+                            <small class="wrk-hint">Finished tasks</small>
+                        </article>
+                    </div>
+
+                    <section class="mgr-card wrk-panel-card">
+                        <div class="mgr-card-header">
+                            <h3>Today's Appointments</h3>
+                        </div>
+
+                        <div class="mgr-table-wrap">
+                            <table class="mgr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Customer</th>
+                                        <th>Service</th>
+                                        <th>Time</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="worker-overview-tbody">
+                                    <tr>
+                                        <td colspan="4" class="mgr-empty">Loading appointments...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                </section>
+
+                <!-- ALL APPOINTMENTS -->
+                <section class="mgr-section" id="section-appointments" aria-label="My Appointments">
+
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>My Appointments</h2>
+                            <p>Full list of appointments assigned to you.</p>
+                        </div>
+                    </div>
+
+                    <section class="mgr-card wrk-panel-card">
+                        <div class="mgr-card-header">
+                            <h3>My Appointments</h3>
+                        </div>
+
+                        <div class="mgr-table-wrap">
+                            <table class="mgr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Customer</th>
+                                        <th>Service</th>
+                                        <th>Date</th>
+                                        <th>Time</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="worker-appointments-tbody">
+                                    <tr>
+                                        <td colspan="5" class="mgr-empty">No appointments loaded.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                </section>
+
+                <!-- TODAY'S WORK -->
+                <section class="mgr-section" id="section-today" aria-label="Today's Work">
+
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Today's Work</h2>
+                            <p>Time slots and service details for today's shift.</p>
+                        </div>
+                    </div>
+
+                    <section class="mgr-card wrk-panel-card">
+                        <div class="mgr-card-header">
+                            <h3>Today's Work</h3>
+                        </div>
+
+                        <div class="mgr-table-wrap">
+                            <table class="mgr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Customer</th>
+                                        <th>Service</th>
+                                        <th>Start Time</th>
+                                        <th>End Time</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="worker-today-tbody">
+                                    <tr>
+                                        <td colspan="5" class="mgr-empty">No appointments loaded.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                </section>
+
+                <!-- COMPLETED WORK -->
+                <section class="mgr-section" id="section-completed" aria-label="Completed Work">
+
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Completed Work</h2>
+                            <p>Record of appointments and tasks you have finished.</p>
+                        </div>
+                    </div>
+
+                    <section class="mgr-card wrk-panel-card wrk-summary-card">
+                        <div class="mgr-card-header">
+                            <h3>Completed Work</h3>
+                        </div>
+
+                        <p id="worker-completed-summary">Completed appointments: --</p>
+                    </section>
+
+                </section>
+
+                <!-- PROFILE -->
+                <section class="mgr-section" id="section-profile" aria-label="My Profile">
+
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>My Profile</h2>
+                            <p>Your workshop account details.</p>
+                        </div>
+                    </div>
+
+                    <section class="mgr-card wrk-panel-card">
+                        <div class="mgr-card-header">
+                            <h3>My Profile</h3>
+                        </div>
+
+                        <div class="mgr-modal-body wrk-profile-fields">
+                            <label for="worker-profile-name">Full Name</label>
+                            <input type="text" id="worker-profile-name" class="mgr-input" readonly>
+
+                            <label for="worker-profile-username">Username</label>
+                            <input type="text" id="worker-profile-username" class="mgr-input" readonly>
+
+                            <label for="worker-profile-role">Role</label>
+                            <input type="text" id="worker-profile-role" class="mgr-input" value="WORKER" readonly>
+                        </div>
+                    </section>
+
+                </section>
+
+            </main>
+
+        </div>
+
+    </div>
+
+    <script src="../../assets/js/worker-shell.js" defer></script>
+
+</body>
+</html>

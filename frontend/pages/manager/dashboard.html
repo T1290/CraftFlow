@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WORKSHOP | Manager Dashboard</title>
+    <link rel="stylesheet" href="../../assets/css/manager.css">
+</head>
+<body>
+    <div class="mgr-shell">
+
+        <!-- =========================================
+             SIDEBAR NAVIGATION
+        ========================================== -->
+        <aside class="mgr-sidebar" aria-label="Manager Navigation">
+            <div class="mgr-brand">
+                <h1>WORKSHOP</h1>
+                <p>Manager Console</p>
+            </div>
+
+            <nav class="mgr-nav" id="mgr-nav">
+                <button type="button" class="mgr-nav-item active" data-section="overview">Overview</button>
+                <button type="button" class="mgr-nav-item" data-section="orders">Orders</button>
+                <button type="button" class="mgr-nav-item" data-section="appointments">Appointments</button>
+                <button type="button" class="mgr-nav-item" data-section="workers">Workers</button>
+                <button type="button" class="mgr-nav-item" data-section="tasks">Task Management</button>
+                <button type="button" class="mgr-nav-item" data-section="inventory">Inventory</button>
+                <button type="button" class="mgr-nav-item" data-section="services">Services</button>
+                <button type="button" class="mgr-nav-item" data-section="payments">Payments</button>
+                <button type="button" class="mgr-nav-item" data-section="deliveries">Deliveries</button>
+                <button type="button" class="mgr-nav-item" data-section="reports">Reports</button>
+                <button type="button" class="mgr-nav-item" data-section="customers">Customers</button>
+                <button type="button" class="mgr-nav-item" data-section="audit">Activity History</button>
+            </nav>
+
+            <div class="mgr-sidebar-footer">
+                <span class="mgr-role-badge" id="mgr-role-label">MANAGER</span>
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="mgr-logout-btn">Sign Out</button>
+            </div>
+        </aside>
+
+        <!-- =========================================
+             MAIN DASHBOARD
+        ========================================== -->
+        <div class="mgr-main">
+
+            <!-- TOPBAR -->
+            <header class="mgr-topbar">
+                <div class="mgr-topbar-left">
+                    <button
+                        type="button"
+                        class="mgr-menu-btn"
+                        id="mgr-menu-btn"
+                        aria-label="Toggle menu"
+                    >
+                        Menu
+                    </button>
+
+                    <div>
+                        <h2 id="mgr-page-title">Dashboard Overview</h2>
+                        <p class="mgr-subtitle" id="mgr-page-subtitle">
+                            Live workshop operations and summaries
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mgr-topbar-actions">
+                    <div class="mgr-account-info">
+                        <span id="mgr-user-name">Manager</span>
+                        <span id="mgr-user-email"></span>
+                    </div>
+
+                    <button type="button" class="mgr-btn mgr-btn-outline" id="mgr-refresh-btn">
+                        Refresh
+                    </button>
+
+                    <button type="button" class="mgr-btn mgr-btn-primary" id="mgr-primary-action">
+                        + New Record
+                    </button>
+                </div>
+            </header>
+
+            <!-- GLOBAL STATUS MESSAGE -->
+            <div
+                class="mgr-banner hidden"
+                id="mgr-status-banner"
+                role="status"
+                aria-live="polite"
+            ></div>
+
+            <!-- =========================================
+                 DASHBOARD CONTENT
+            ========================================== -->
+            <main class="mgr-content">
+
+                <!-- A. DASHBOARD OVERVIEW -->
+                <section class="mgr-section active" id="section-overview" aria-label="Overview">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Workshop Summary</h2>
+                            <p>Monitor your workshop's daily operations and performance.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-kpi-grid">
+                        <article class="mgr-kpi-card">
+                            <span>Total Orders</span>
+                            <strong id="kpi-total-orders">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card mgr-kpi-action">
+                            <span>Pending Orders</span>
+                            <strong id="kpi-pending-orders">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>In Production</span>
+                            <strong id="kpi-production-orders">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Completed Orders</span>
+                            <strong id="kpi-completed-orders">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Registered Customers</span>
+                            <strong id="kpi-customers">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Active Workers</span>
+                            <strong id="kpi-workers">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Active Appointments</span>
+                            <strong id="kpi-appointments">--</strong>
+                        </article>
+                    </div>
+
+                    <div class="mgr-card mgr-overview-activity">
+                        <div class="mgr-card-header">
+                            <div>
+                                <h3>Recent Workshop Activities</h3>
+                                <p>Track important actions and updates across the workshop.</p>
+                            </div>
+                        </div>
+
+                        <ul class="mgr-activity-list" id="activity-feed">
+                            <li class="mgr-empty">No recent activities available.</li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- B. ORDER MANAGEMENT -->
+                <section class="mgr-section" id="section-orders" aria-label="Order Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Order Management</h2>
+                            <p>Search, filter, review, and track custom customer orders.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="orders-search"
+                            placeholder="Search by order ID or customer..."
+                            aria-label="Search orders"
+                        >
+                        <select class="mgr-select" id="orders-status" aria-label="Filter orders by status">
+                            <option value="">All Orders</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="CONFIRMED">Confirmed</option>
+                            <option value="IN_PRODUCTION">In Production</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                        </select>
+                        <input type="date" class="mgr-input" id="orders-date" aria-label="Filter orders by date">
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Order ID</th>
+                                    <th>Customer</th>
+                                    <th>Order Date</th>
+                                    <th>Due Date</th>
+                                    <th>Total Amount</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="orders-tbody">
+                                <tr>
+                                    <td colspan="7" class="mgr-empty">No orders loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- C. APPOINTMENT MANAGEMENT -->
+                <section class="mgr-section" id="section-appointments" aria-label="Appointments">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Appointment Management</h2>
+                            <p>Review customer bookings, manage schedules, and assign workers.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input type="date" class="mgr-input" id="appointments-date" aria-label="Filter appointments by date">
+                        <select class="mgr-select" id="appointments-status" aria-label="Filter appointments by status">
+                            <option value="">All Appointments</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="CONFIRMED">Confirmed</option>
+                            <option value="RESCHEDULE_REQUESTED">Reschedule Requested</option>
+                            <option value="COMPLETED">Completed</option>
+                            <option value="CANCELLED">Cancelled</option>
+                            <option value="REJECTED">Rejected</option>
+                            <option value="NO_SHOW">No Show</option>
+                        </select>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>Customer</th>
+                                    <th>Service</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="appointments-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No appointments loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- D. WORKER MANAGEMENT -->
+                <section class="mgr-section" id="section-workers" aria-label="Worker Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Worker Management</h2>
+                            <p>View workshop workers and monitor their assigned tasks and performance.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="workers-search"
+                            placeholder="Search by worker name or role..."
+                            aria-label="Search workers"
+                        >
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Worker</th>
+                                    <th>Role</th>
+                                    <th>Active Tasks</th>
+                                    <th>Completion</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="workers-tbody">
+                                <tr>
+                                    <td colspan="6" class="mgr-empty">No workers loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- E. TASK MANAGEMENT -->
+                <section class="mgr-section" id="section-tasks" aria-label="Task Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Task Management</h2>
+                            <p>Create production tasks, assign workers, and monitor task progress.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="tasks-search"
+                            placeholder="Search task or worker..."
+                            aria-label="Search tasks"
+                        >
+                        <select class="mgr-select" id="tasks-status" aria-label="Filter tasks by status">
+                            <option value="">All Tasks</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="COMPLETED">Completed</option>
+                        </select>
+                        <button type="button" class="mgr-btn mgr-btn-primary" id="create-task-btn">
+                            Create Task
+                        </button>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Task</th>
+                                    <th>Related Order</th>
+                                    <th>Assigned Worker</th>
+                                    <th>Deadline</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tasks-tbody">
+                                <tr>
+                                    <td colspan="6" class="mgr-empty">No tasks loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- F. INVENTORY MANAGEMENT -->
+                <section class="mgr-section" id="section-inventory" aria-label="Inventory Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Inventory Management</h2>
+                            <p>Monitor available workshop materials and identify items that need restocking.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="inventory-search"
+                            placeholder="Search material..."
+                            aria-label="Search materials"
+                        >
+                        <label class="mgr-check">
+                            <input type="checkbox" id="inventory-low-only">
+                            Low stock only
+                        </label>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Material</th>
+                                    <th>Available Quantity</th>
+                                    <th>Reorder Level</th>
+                                    <th>Stock State</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No inventory items loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- G. SERVICE MANAGEMENT -->
+                <section class="mgr-section" id="section-services" aria-label="Service Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Service Management</h2>
+                            <p>Manage workshop services, descriptions, durations, and availability.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="services-search"
+                            placeholder="Search services..."
+                            aria-label="Search services"
+                        >
+                        <select class="mgr-select" id="services-status" aria-label="Filter services by availability">
+                            <option value="">All Services</option>
+                            <option value="ACTIVE">Available</option>
+                            <option value="INACTIVE">Unavailable</option>
+                        </select>
+                        <button type="button" class="mgr-btn mgr-btn-primary" id="create-service-btn">
+                            Add Service
+                        </button>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Service</th>
+                                    <th>Description</th>
+                                    <th>Duration</th>
+                                    <th>Availability</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="services-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No services loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- H. PAYMENT MANAGEMENT -->
+                <section class="mgr-section" id="section-payments" aria-label="Payment Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Payment Management</h2>
+                            <p>Review customer payments, transaction references, and payment status.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="payments-search"
+                            placeholder="Search payment or order reference..."
+                            aria-label="Search payments"
+                        >
+                        <select class="mgr-select" id="payments-status" aria-label="Filter payments by status">
+                            <option value="">All Payments</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="PAID">Paid</option>
+                            <option value="FAILED">Failed</option>
+                            <option value="REFUNDED">Refunded</option>
+                        </select>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Order Number</th>
+                                    <th>Amount</th>
+                                    <th>Payment Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="payments-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No payment records loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- I. DELIVERY MANAGEMENT -->
+                <section class="mgr-section" id="section-deliveries" aria-label="Delivery Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Delivery Management</h2>
+                            <p>Track customer orders, delivery destinations, expected dates, and delivery progress.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="deliveries-search"
+                            placeholder="Search order or customer..."
+                            aria-label="Search deliveries"
+                        >
+                        <select class="mgr-select" id="deliveries-status" aria-label="Filter deliveries by status">
+                            <option value="">All Deliveries</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="IN_TRANSIT">In Transit</option>
+                            <option value="DELIVERED">Delivered</option>
+                        </select>
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Order Number</th>
+                                    <th>Customer</th>
+                                    <th>Delivery Address</th>
+                                    <th>Expected Date</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="deliveries-tbody">
+                                <tr>
+                                    <td colspan="6" class="mgr-empty">No deliveries loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- J. REPORTS -->
+                <section class="mgr-section" id="section-reports" aria-label="Workshop Reports">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Workshop Reports</h2>
+                            <p>Review workshop performance and operational summaries for a selected period.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input type="date" class="mgr-input" id="report-from" aria-label="Report start date">
+                        <input type="date" class="mgr-input" id="report-to" aria-label="Report end date">
+                        <button type="button" class="mgr-btn mgr-btn-outline" id="report-print-btn">
+                            Print / Export
+                        </button>
+                    </div>
+
+                    <div class="mgr-kpi-grid">
+                        <article class="mgr-kpi-card">
+                            <span>Total Orders</span>
+                            <strong id="rep-orders">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Appointments</span>
+                            <strong id="rep-appointments">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Completed Tasks</span>
+                            <strong id="rep-tasks">--</strong>
+                        </article>
+                        <article class="mgr-kpi-card">
+                            <span>Payments Verified</span>
+                            <strong id="rep-payments">--</strong>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- K. CUSTOMER MANAGEMENT -->
+                <section class="mgr-section" id="section-customers" aria-label="Customer Management">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Customer Management</h2>
+                            <p>Review registered customers and their workshop activity.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="customers-search"
+                            placeholder="Search customer name, email, phone..."
+                            aria-label="Search customers"
+                        >
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Contact</th>
+                                    <th>Orders</th>
+                                    <th>Appointments</th>
+                                    <th>Payments</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customers-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No customers loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- L. ACTIVITY HISTORY -->
+                <section class="mgr-section" id="section-audit" aria-label="Activity History">
+                    <div class="mgr-overview-heading">
+                        <div>
+                            <h2>Activity History</h2>
+                            <p>Review important system actions and changes performed by workshop users.</p>
+                        </div>
+                    </div>
+
+                    <div class="mgr-toolbar">
+                        <input
+                            type="search"
+                            class="mgr-input"
+                            id="audit-search"
+                            placeholder="Search activity, user, or action..."
+                            aria-label="Search activity history"
+                        >
+                        <input type="date" class="mgr-input" id="audit-date" aria-label="Filter activity by date">
+                    </div>
+
+                    <div class="mgr-card mgr-table-wrap">
+                        <table class="mgr-table">
+                            <thead>
+                                <tr>
+                                    <th>Date &amp; Time</th>
+                                    <th>User</th>
+                                    <th>Action</th>
+                                    <th>Module</th>
+                                    <th>Description</th>
+                                </tr>
+                            </thead>
+                            <tbody id="audit-tbody">
+                                <tr>
+                                    <td colspan="5" class="mgr-empty">No activity records loaded yet.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- =========================================
+         REUSABLE MODAL
+    ========================================== -->
+    <dialog class="mgr-modal" id="mgr-modal">
+        <form method="dialog" class="mgr-modal-box" id="mgr-modal-form">
+            <h3 id="mgr-modal-title">Action</h3>
+            <div id="mgr-modal-body" class="mgr-modal-body"></div>
+            <div class="mgr-modal-actions">
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="mgr-modal-cancel">Cancel</button>
+                <button type="submit" class="mgr-btn mgr-btn-primary" id="mgr-modal-confirm">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- MANAGER DASHBOARD JAVASCRIPT -->
+    <script src="../../assets/js/manager-shell.js" defer></script>
+</body>
+</html>

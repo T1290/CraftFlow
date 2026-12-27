@@ -152,6 +152,60 @@ class AppointmentValidator
     }
 
     /**
+     * Validate partial service updates.
+     */
+    public function validateServiceUpdate(Request $request): array
+    {
+        $this->errors = [];
+
+        if ($request->hasInput('service_name')) {
+            $name = $request->getInput('service_name');
+
+            if (!is_string($name) || trim($name) === '') {
+                $this->errors['service_name'][] = 'Service name is required';
+            } elseif (strlen($name) > 100) {
+                $this->errors['service_name'][] = 'Service name must not exceed 100 characters';
+            }
+        }
+
+        if ($request->hasInput('duration_minutes')) {
+            $duration = $request->getInput('duration_minutes');
+
+            if (!is_numeric($duration) || (int) $duration <= 0) {
+                $this->errors['duration_minutes'][] = 'Duration must be a positive number';
+            }
+        }
+
+        if ($request->hasInput('description')) {
+            $description = $request->getInput('description');
+
+            if ($description !== null && (!is_string($description) || strlen($description) > 65535)) {
+                $this->errors['description'][] = 'Description is invalid or too long';
+            }
+        }
+
+        if ($request->hasInput('is_active')) {
+            $active = $request->getInput('is_active');
+
+            if (!in_array($active, [true, false, 0, 1, '0', '1'], true)) {
+                $this->errors['is_active'][] = 'Active status must be true or false';
+            }
+        }
+
+        if (
+            !$request->hasInput('service_name') &&
+            !$request->hasInput('duration_minutes') &&
+            !$request->hasInput('description') &&
+            !$request->hasInput('is_active')
+        ) {
+            $this->errors['general'][] = 'At least one field must be provided';
+        }
+
+        return $this->errors;
+    }
+
+
+    /**
      * Check if a string is a valid date (YYYY-MM-DD).
      */
     private function isValidDate(string $date): bool

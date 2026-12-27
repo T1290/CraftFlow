@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WORKSHOP | Customer Dashboard</title>
+    <link rel="stylesheet" href="../../assets/css/manager.css">
+    <link rel="stylesheet" href="../../assets/css/customer.css">
+</head>
+<body>
+
+    <div class="mgr-shell" data-role="customer" data-api-base="../../backend/index.php/api">
+
+        <!-- SIDEBAR -->
+        <aside class="mgr-sidebar" aria-label="Customer Navigation">
+
+            <div class="mgr-brand">
+                <h1>WORKSHOP</h1>
+                <p>Customer Dashboard</p>
+            </div>
+
+            <nav class="mgr-nav" id="customer-nav">
+
+                <button type="button"
+                    class="mgr-nav-item active"
+                    data-section="overview">
+                    Overview
+                </button>
+
+                <button type="button"
+                    class="mgr-nav-item"
+                    data-section="booking">
+                    Book Appointment
+                </button>
+
+                <button type="button"
+                    class="mgr-nav-item"
+                    data-section="appointments">
+                    My Appointments
+                </button>
+
+                <button type="button"
+                    class="mgr-nav-item"
+                    data-section="history">
+                    Appointment History
+                </button>
+
+                <button type="button"
+                    class="mgr-nav-item"
+                    data-section="profile">
+                    My Profile
+                </button>
+
+            </nav>
+
+                <button type="button"
+                    class="mgr-nav-item"
+                    data-section="profile"
+                    id="customer-nav-profile">
+                    Profile
+                </button>
+
+            <div class="mgr-sidebar-footer">
+                <span class="mgr-role-badge">CUSTOMER</span>
+
+                <button type="button"
+                    class="mgr-btn mgr-btn-ghost"
+                    id="customer-logout-btn">
+                    Sign Out
+                </button>
+            </div>
+
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <div class="mgr-main">
+
+            <!-- TOPBAR -->
+            <header class="mgr-topbar">
+
+                <div class="mgr-topbar-left">
+
+                    <button type="button"
+                        class="mgr-menu-btn"
+                        id="customer-menu-btn"
+                        aria-label="Toggle menu">
+                        Menu
+                    </button>
+
+                    <div>
+                        <h2 id="customer-page-title">Overview</h2>
+                        <p class="mgr-subtitle">Live status and updates</p>
+                    </div>
+
+                </div>
+
+                <div class="mgr-topbar-actions">
+
+                    <div class="mgr-account-info">
+                        <span id="customer-user-name">Customer</span>
+                    </div>
+
+                    <button type="button"
+                        class="mgr-btn mgr-btn-outline"
+                        id="customer-refresh-btn">
+                        Refresh
+                    </button>
+
+                </div>
+
+            </header>
+
+            <!-- STATUS MESSAGE -->
+            <div class="mgr-banner hidden"
+                id="customer-status-banner"
+                role="status"
+                aria-live="polite">
+            </div>
+
+            <main class="mgr-content">
+
+                <!-- OVERVIEW -->
+                <section class="mgr-section active" id="section-overview">
+
+                    <div class="mgr-kpi-grid cust-kpi-grid">
+
+                        <article class="mgr-kpi-card cust-card-accent">
+                            <span class="cust-label">Pending</span>
+                            <strong id="customer-pending-count">--</strong>
+                            <small class="cust-hint">Awaiting review</small>
+                        </article>
+
+                        <article class="mgr-kpi-card">
+                            <span class="cust-label">Confirmed</span>
+                            <strong id="customer-confirmed-count">--</strong>
+                            <small class="cust-hint">Ready to start</small>
+                        </article>
+
+                        <article class="mgr-kpi-card">
+                            <span class="cust-label">Completed</span>
+                            <strong id="customer-completed-count">--</strong>
+                            <small class="cust-hint">Finished orders</small>
+                        </article>
+
+                        <article class="mgr-kpi-card">
+                            <span class="cust-label">Cancelled</span>
+                            <strong id="customer-cancelled-count">--</strong>
+                            <small class="cust-hint">No current issues</small>
+                        </article>
+
+                    </div>
+
+                    <!-- NEXT APPOINTMENT -->
+                    <section class="mgr-card cust-appointment-card">
+
+                        <div class="mgr-card-header">
+                            <h3>Next Appointment</h3>
+                        </div>
+
+                        <div id="customer-next-appointment">
+                            <p>No upcoming appointment information available.</p>
+                            <small class="cust-hint">Book an appointment to consult with a craftsman.</small>
+                        </div>
+
+                    </section>
+
+                    <!-- QUICK ACTION -->
+                    <div class="cust-quick-action">
+                        <button type="button"
+                            class="mgr-btn mgr-btn-primary cust-cta-btn"
+                            id="customer-quick-book-btn"
+                            data-go-section="booking">
+                            Book Appointment
+                        </button>
+                    </div>
+
+                </section>
+
+                <!-- BOOK APPOINTMENT -->
+                <section class="mgr-section" id="section-booking">
+
+                    <section class="mgr-card cust-panel-card">
+
+                        <div class="mgr-card-header">
+                            <h3>Request an Appointment</h3>
+                        </div>
+
+                        <form id="customer-booking-form">
+
+                            <div class="mgr-form-grid">
+
+                                <div class="mgr-form-group">
+                                    <label for="booking-service">Service</label>
+                                    <select
+                                        id="booking-service"
+                                        name="service_id"
+                                        class="mgr-select"
+                                        required>
+                                        <option value="">Select a service</option>
+                                    </select>
+                                </div>
+
+                                <div class="mgr-form-group">
+                                    <label for="booking-date">Appointment Date</label>
+                                    <input
+                                        type="date"
+                                        id="booking-date"
+                                        name="appointment_date"
+                                        class="mgr-input"
+                                        required>
+                                </div>
+
+                                <div class="mgr-form-group">
+                                    <label for="booking-start-time">Start Time</label>
+                                    <input
+                                        type="time"
+                                        id="booking-start-time"
+                                        name="start_time"
+                                        class="mgr-input"
+                                        required>
+                                </div>
+
+                                <div class="mgr-form-group">
+                                    <label for="booking-end-time">End Time</label>
+                                    <input
+                                        type="time"
+                                        id="booking-end-time"
+                                        name="end_time"
+                                        class="mgr-input"
+                                        required>
+                                </div>
+
+                                <div class="mgr-form-group cust-span-full">
+                                    <label for="booking-purpose">Purpose</label>
+                                    <input
+                                        type="text"
+                                        id="booking-purpose"
+                                        name="purpose"
+                                        class="mgr-input"
+                                        maxlength="200"
+                                        required>
+                                </div>
+
+                                <div class="mgr-form-group cust-span-full">
+                                    <label for="booking-description">Description</label>
+                                    <textarea
+                                        id="booking-description"
+                                        name="description"
+                                        class="mgr-input cust-textarea"
+                                        rows="4"></textarea>
+                                </div>
+
+                            </div>
+
+                            <div class="mgr-form-actions">
+
+                                <button type="button"
+                                    class="mgr-btn mgr-btn-outline"
+                                    id="check-availability-btn">
+                                    Check Availability
+                                </button>
+
+                                <button type="submit"
+                                    class="mgr-btn mgr-btn-primary"
+                                    id="submit-booking-btn">
+                                    Submit Request
+                                </button>
+
+                            </div>
+
+                            <div id="booking-availability-result"
+                                role="status"
+                                aria-live="polite">
+                            </div>
+
+                        </form>
+
+                    </section>
+
+                </section>
+
+                <!-- MY APPOINTMENTS -->
+                <section class="mgr-section" id="section-appointments">
+
+                    <section class="mgr-card cust-panel-card">
+
+                        <div class="mgr-card-header">
+                            <h3>My Appointments</h3>
+                        </div>
+
+                        <div class="mgr-table-wrap">
+
+                            <table class="mgr-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Service</th>
+                                        <th>Date</th>
+                                        <th>Start Time</th>
+                                        <th>End Time</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="customer-appointments-tbody">
+                                    <tr>
+                                        <td colspan="6" class="mgr-empty">
+                                            No appointments loaded.
+                                        </td>
+                                    </tr>
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                </section>
+
+                <!-- APPOINTMENT HISTORY -->
+                <section class="mgr-section" id="section-history">
+
+                    <section class="mgr-card cust-panel-card">
+
+                        <div class="mgr-card-header">
+                            <h3>Appointment History</h3>
+                        </div>
+
+                        <div class="mgr-table-wrap">
+
+                            <table class="mgr-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Service</th>
+                                        <th>Date</th>
+                                        <th>Purpose</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="customer-history-tbody">
+                                    <tr>
+                                        <td colspan="4" class="mgr-empty">
+                                            No appointment history loaded.
+                                        </td>
+                                    </tr>
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+                    </section>
+
+                </section>
+
+                <!-- PROFILE -->
+                <section class="mgr-section" id="section-profile">
+
+                    <section class="mgr-card cust-panel-card">
+
+                        <div class="mgr-card-header">
+                            <h3>My Profile</h3>
+                        </div>
+
+                        <div class="mgr-modal-body cust-profile-fields">
+
+                            <label for="customer-profile-name">Full Name</label>
+                            <input
+                                type="text"
+                                id="customer-profile-name"
+                                class="mgr-input"
+                                readonly>
+
+                            <label for="customer-profile-username">Username</label>
+                            <input
+                                type="text"
+                                id="customer-profile-username"
+                                class="mgr-input"
+                                readonly>
+
+                            <label for="customer-profile-role">Role</label>
+                            <input
+                                type="text"
+                                id="customer-profile-role"
+                                class="mgr-input"
+                                value="CUSTOMER"
+                                readonly>
+
+                        </div>
+
+                    </section>
+
+                </section>
+
+            </main>
+
+        </div>
+
+    </div>
+
+    <script src="../../assets/js/customer-shell.js" defer></script>
+
+</body>
+</html>

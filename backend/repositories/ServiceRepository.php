@@ -61,6 +61,15 @@ class ServiceRepository
         );
         return $result > 0;
     }
+    public function hasAppointments(int $id): bool
+{
+    $count = $this->db->fetchOne(
+        "SELECT COUNT(*) FROM appointments WHERE service_id = ?",
+        [$id]
+    );
+
+    return (int) $count > 0;
+}
 
     public function delete(int $id): bool
     {

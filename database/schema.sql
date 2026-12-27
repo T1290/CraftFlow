@@ -358,8 +358,9 @@ CREATE INDEX idx_history_changed_by ON appointment_status_history (changed_by);
 -- Add appointment-specific audit actions to the existing audit_logs table.
 -- (Required by appointment specification §11)
 -- ----------------------------------------------------------------------------
+
 ALTER TABLE audit_logs
-    DROP CHECK chk_audit_logs_action;
+    DROP CONSTRAINT chk_audit_logs_action;
 
 ALTER TABLE audit_logs
     ADD CONSTRAINT chk_audit_logs_action CHECK (

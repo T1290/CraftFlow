@@ -1,4 +1,3 @@
-
 {
     "name": "craftflow/local-workshop-management-system",
     "description": "A web-based management system for local workshops, including furniture makers, carpenters, and tailors.",
@@ -17,5 +16,8 @@
     "config": {
         "optimize-autoloader": true,
         "sort-packages": true
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.5"
     }
 }

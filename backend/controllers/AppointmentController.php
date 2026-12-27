@@ -19,12 +19,17 @@ class AppointmentController extends Controller
     private AppointmentService $service;
     private AppointmentValidator $validator;
 
-    public function __construct($request, $response, ?array $user = null)
-    {
-        parent::__construct($request, $response, $user);
-        $this->service = new AppointmentService();
-        $this->validator = new AppointmentValidator();
-    }
+public function __construct(
+    \App\Core\Application $app,
+    \App\Core\Request $request,
+    \App\Core\Response $response,
+    ?array $user = null
+) {
+    parent::__construct($app, $request, $response, $user);
+
+    $this->service = new AppointmentService();
+    $this->validator = new AppointmentValidator();
+}
 
     /**
      * GET /api/appointments - List appointments with optional filters
@@ -89,7 +94,7 @@ class AppointmentController extends Controller
         $userId = $this->getUserId();
 
         // Determine creation source and customer
-        $creationSource = $this->input('creation_source', 'CUSTOMER');
+        $creationSource = ($userRole === 'CUSTOMER') ? 'CUSTOMER' : 'MANAGER';
         $customerId = (int) $this->input('customer_id');
 
         // Customers can only create for themselves
@@ -126,9 +131,16 @@ class AppointmentController extends Controller
             );
         } catch (\InvalidArgumentException $e) {
             $this->response->error($e->getMessage(), Response::UNPROCESSABLE_ENTITY);
-        } catch (\Throwable $e) {
-            $this->response->error('Failed to create appointment', Response::INTERNAL_SERVER_ERROR);
-        }
+} catch (\Throwable $e) {
+    error_log(
+        'Appointment creation failed: ' .
+        $e->getMessage() .
+        PHP_EOL .
+        $e->getTraceAsString()
+    );
+
+    $this->response->error('Failed to create appointment', Response::INTERNAL_SERVER_ERROR);
+}
     }
 
     /**
@@ -252,7 +264,7 @@ class AppointmentController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+       if (!$this->hasRole(['MANAGER', 'Administrator'])) {
             $this->response->error('Only managers can reject appointments', Response::FORBIDDEN);
             return;
         }
@@ -264,7 +276,12 @@ class AppointmentController extends Controller
         }
 
         try {
-            $appointment = $this->service->reject((int) $id, $this->getUserId(), $reason);
+           $appointment = $this->service->reject(
+    (int) $id,
+    $this->getUserId(),
+    $reason,
+    $this->getUserRole()
+);
             $this->response->success($appointment->toArray(), 'Appointment rejected successfully');
         } catch (\InvalidArgumentException $e) {
             $this->response->error($e->getMessage(), Response::UNPROCESSABLE_ENTITY);
@@ -337,7 +354,13 @@ class AppointmentController extends Controller
             $this->response->error('Authentication required', Response::UNAUTHORIZED);
             return;
         }
-
+                if (!$this->hasRole(['CUSTOMER', 'MANAGER', 'Administrator'])) {
+            $this->response->error(
+                'Only customers and managers can cancel appointments',
+                Response::FORBIDDEN
+            );
+            return;
+        }
         $userRole = $this->getUserRole();
         $userId = $this->getUserId();
         $reason = $this->input('reason');

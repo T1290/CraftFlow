@@ -47,6 +47,19 @@ class Request
     {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
+
+// Extract the URL path
+$uri = parse_url($uri, PHP_URL_PATH) ?? '/';
+
+// Remove the front-controller path (index.php)
+$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+
+if ($scriptName !== '' && str_starts_with($uri, $scriptName)) {
+    $uri = substr($uri, strlen($scriptName));
+}
+
+// Ensure the route starts with /
+$uri = '/' . ltrim($uri, '/');
         $query = $_GET ?? [];
         $files = $_FILES ?? [];
         $cookies = $_COOKIE ?? [];

@@ -91,11 +91,13 @@ class Application
     /**
      * Register routes and dispatch the request.
      */
-    public function run(): void
-    {
-        $uri = $this->request->uri;
-        $method = $this->request->method;
+    
+public function run(): void
+{
+    $uri = $this->request->uri;
+    $method = $this->request->method;
 
+    try {
         $controllerAction = $this->router->dispatch($method, $uri);
 
         if ($controllerAction === null) {
@@ -103,34 +105,49 @@ class Application
             return;
         }
 
-        // Parse "Namespace\Controller@method"
-        $parts = explode('@', $controllerAction, 2);
-        $controllerClass = $parts[0];
-        $methodName = $parts[1] ?? 'index';
+        // Parse Controller@method
+$controllerActionName = $controllerAction['controller'];
+$routeParams = $controllerAction['params'];
 
-        // Resolve controller class name (prepend App\Controllers\ if not fully qualified)
+$parts = explode('@', $controllerActionName, 2);
+$controllerClass = $parts[0];
+$methodName = $parts[1] ?? 'index';
+
+        // Resolve controller namespace
         if (!str_starts_with($controllerClass, 'App\\')) {
             $controllerClass = 'App\\Controllers\\' . $controllerClass;
         }
 
         if (!class_exists($controllerClass)) {
-            $this->response->error('Controller not found', Response::INTERNAL_SERVER_ERROR);
+            $this->response->error(
+                'Controller not found',
+                Response::INTERNAL_SERVER_ERROR
+            );
             return;
         }
 
-        $controller = new $controllerClass($this->request, $this->response, $this->user);
+        // Create controller with required dependencies
+        $controller = new $controllerClass(
+            $this,
+            $this->request,
+            $this->response,
+            $this->user
+        );
 
         if (!method_exists($controller, $methodName)) {
-            $this->response->error('Action not found', Response::INTERNAL_SERVER_ERROR);
+            $this->response->error(
+                'Action not found',
+                Response::INTERNAL_SERVER_ERROR
+            );
             return;
         }
 
-        try {
-            $controller->{$methodName}();
-        } catch (\Throwable $e) {
-            // Exception handler will catch this, but we can also log here
-            error_log('Controller error: ' . $e->getMessage());
-            throw $e;
-        }
+        // Execute the requested controller action
+       $controller->$methodName(...array_values($routeParams));
+
+    } catch (\Throwable $e) {
+        error_log('Controller error: ' . $e->getMessage());
+        throw $e;
     }
+}
 }

@@ -12,14 +12,17 @@ use Doctrine\DBAL\Exception as DBALException;
 /**
  * Auth Controller
  *
- * Handles user authentication: login, registration, logout, and profile.
+ * Handles login, registration, logout, and user profile.
  */
 class AuthController extends Controller
 {
     public function login(): void
     {
         if ($this->isAuthenticated()) {
-            $this->response->error('Already logged in', Response::BAD_REQUEST);
+            $this->response->error(
+                'Already logged in',
+                Response::BAD_REQUEST
+            );
             return;
         }
 
@@ -27,19 +30,27 @@ class AuthController extends Controller
         $password = $this->input('password');
 
         if (!$username || !$password) {
-            $this->response->error('Username and password are required', Response::UNPROCESSABLE_ENTITY);
+            $this->response->error(
+                'Username and password are required',
+                Response::UNPROCESSABLE_ENTITY
+            );
             return;
         }
 
         try {
             $conn = Database::getConnection();
+
             $user = $conn->fetchAssociative(
-                'SELECT * FROM users WHERE username = ? AND account_status = ?',
+                'SELECT * FROM users
+                 WHERE username = ? AND account_status = ?',
                 [$username, 'ACTIVE']
             );
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
-                $this->response->error('Invalid credentials', Response::UNAUTHORIZED);
+                $this->response->error(
+                    'Invalid credentials',
+                    Response::UNAUTHORIZED
+                );
                 return;
             }
 
@@ -51,17 +62,30 @@ class AuthController extends Controller
                 'account_status' => $user['account_status'],
             ];
 
+            // Regenerate the session ID after successful authentication.
+            session_regenerate_id(true);
+
             $this->app->setUser($userData);
 
-            // Audit log: login
-            $this->logAudit($user['user_id'], 'LOGIN', 'user', (int) $user['user_id']);
+            $this->logAudit(
+                (int) $user['user_id'],
+                'LOGIN',
+                'user',
+                (int) $user['user_id']
+            );
 
             $this->response->success([
                 'user' => $userData,
                 'token' => session_id(),
             ], 'Login successful');
+
         } catch (DBALException $e) {
-            $this->response->error('Login failed', Response::INTERNAL_SERVER_ERROR);
+            error_log('CraftFlow login database error: ' . $e->getMessage());
+
+            $this->response->error(
+                'Login failed',
+                Response::INTERNAL_SERVER_ERROR
+            );
         }
     }
 
@@ -72,50 +96,70 @@ class AuthController extends Controller
         $email = $this->input('email');
         $phoneNumber = $this->input('phone_number');
         $password = $this->input('password');
-        $role = $this->input('role', 'CUSTOMER');
+        $role = 'CUSTOMER';
 
         if (!$fullName || !$username || !$password) {
-            $this->response->error('Full name, username, and password are required', Response::UNPROCESSABLE_ENTITY);
+            $this->response->error(
+                'Full name, username, and password are required',
+                Response::UNPROCESSABLE_ENTITY
+            );
             return;
         }
 
         if (strlen($password) < 6) {
-            $this->response->error('Password must be at least 6 characters', Response::UNPROCESSABLE_ENTITY);
+            $this->response->error(
+                'Password must be at least 6 characters',
+                Response::UNPROCESSABLE_ENTITY
+            );
             return;
-        }
-
-        if (!in_array($role, ['CUSTOMER', 'WORKER', 'MANAGER'], true)) {
-            $role = 'CUSTOMER';
         }
 
         try {
             $conn = Database::getConnection();
 
-            // Check for duplicate username
             $existing = $conn->fetchAssociative(
                 'SELECT user_id FROM users WHERE username = ?',
                 [$username]
             );
+
             if ($existing) {
-                $this->response->error('Username already exists', Response::UNPROCESSABLE_ENTITY, ['username' => 'Duplicate']);
+                $this->response->error(
+                    'Username already exists',
+                    Response::UNPROCESSABLE_ENTITY,
+                    ['username' => 'Duplicate']
+                );
                 return;
             }
 
-            // Check for duplicate email
+            if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $this->response->error(
+                    'Please provide a valid email address',
+                    Response::UNPROCESSABLE_ENTITY,
+                    ['email' => 'Invalid email format']
+                );
+                return;
+            }
+
             if ($email) {
                 $existingEmail = $conn->fetchAssociative(
                     'SELECT user_id FROM users WHERE email = ?',
                     [$email]
                 );
+
                 if ($existingEmail) {
-                    $this->response->error('Email already exists', Response::UNPROCESSABLE_ENTITY, ['email' => 'Duplicate']);
+                    $this->response->error(
+                        'Email already exists',
+                        Response::UNPROCESSABLE_ENTITY,
+                        ['email' => 'Duplicate']
+                    );
                     return;
                 }
             }
 
             $conn->executeStatement(
-                'INSERT INTO users (full_name, username, email, phone_number, password_hash, role, account_status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)',
+                'INSERT INTO users
+                (full_name, username, email, phone_number, password_hash, role, account_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)',
                 [
                     $fullName,
                     $username,
@@ -127,18 +171,28 @@ class AuthController extends Controller
                 ]
             );
 
-            $userId = (int) $conn->lastInsertId('users');
+            $userId = (int) $conn->lastInsertId();
 
-            // Audit log: CREATE user
-            $this->logAudit($userId, 'CREATE', 'user', $userId);
+            $this->logAudit(
+                $userId,
+                'CREATE',
+                'user',
+                $userId
+            );
 
             $this->response->success([
                 'user_id' => $userId,
                 'username' => $username,
                 'role' => $role,
             ], 'Registration successful', Response::CREATED);
+
         } catch (DBALException $e) {
-            $this->response->error('Registration failed', Response::INTERNAL_SERVER_ERROR);
+            error_log('CraftFlow registration database error: ' . $e->getMessage());
+
+            $this->response->error(
+                'Registration failed',
+                Response::INTERNAL_SERVER_ERROR
+            );
         }
     }
 
@@ -146,30 +200,52 @@ class AuthController extends Controller
     {
         if ($this->isAuthenticated()) {
             $userId = $this->getUserId();
-            $this->logAudit($userId, 'LOGOUT', 'user', $userId ?? 0);
+
+            $this->logAudit(
+                $userId,
+                'LOGOUT',
+                'user',
+                $userId ?? 0
+            );
+
             $this->app->clearUser();
         }
 
-        $this->response->success(null, 'Logged out successfully');
+        $this->response->success(
+            null,
+            'Logged out successfully'
+        );
     }
 
     public function me(): void
     {
         if (!$this->isAuthenticated()) {
-            $this->response->error('Authentication required', Response::UNAUTHORIZED);
+            $this->response->error(
+                'Authentication required',
+                Response::UNAUTHORIZED
+            );
             return;
         }
 
-        $this->response->success($this->user, 'User profile retrieved');
+        $this->response->success(
+            $this->user,
+            'User profile retrieved'
+        );
     }
 
-    private function logAudit(?int $userId, string $action, string $entityType, int $entityId): void
-    {
+    private function logAudit(
+        ?int $userId,
+        string $action,
+        string $entityType,
+        int $entityId
+    ): void {
         try {
             $conn = Database::getConnection();
+
             $conn->executeStatement(
-                'INSERT INTO audit_logs (user_id, action, entity_type, entity_id, ip_address, user_agent)
-                 VALUES (?, ?, ?, ?, ?, ?)',
+                'INSERT INTO audit_logs
+                (user_id, action, entity_type, entity_id, ip_address, user_agent)
+                VALUES (?, ?, ?, ?, ?, ?)',
                 [
                     $userId,
                     $action,
@@ -179,6 +255,7 @@ class AuthController extends Controller
                     $_SERVER['HTTP_USER_AGENT'] ?? null,
                 ]
             );
+
         } catch (\Throwable $e) {
             error_log('Audit log failed: ' . $e->getMessage());
         }

@@ -12,7 +12,7 @@ class AppointmentStatusHistory
     public ?int $id = null;
     public int $appointmentId;
     public ?int $changedBy = null;
-    public string $oldStatus;
+    public ?string $oldStatus;
     public string $newStatus;
     public ?string $changeReason = null;
     public ?string $oldDate = null;
@@ -23,7 +23,7 @@ class AppointmentStatusHistory
 
     public function __construct(
         int $appointmentId,
-        string $oldStatus,
+        ?string $oldStatus,
         string $newStatus,
         ?int $changedBy = null,
         ?string $changeReason = null,

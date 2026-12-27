@@ -90,12 +90,12 @@ class AppointmentService
                 }
             } else {
                 // Check worker-specific conflict
-                if ($this->appointmentRepo->hasConflict(
-                    (int) $data['assigned_user_id'],
-                    $data['appointment_date'],
-                    $data['start_time'],
-                    $data['end_time']
-                )) {
+if ($this->appointmentRepo->hasConflict(
+    (int) $data['assigned_user_id'],
+    $data['appointment_date'],
+    $data['start_time'],
+    $data['end_time']
+)) {
                     throw new \InvalidArgumentException('The selected worker is not available at this time');
                 }
             }
@@ -162,6 +162,14 @@ class AppointmentService
                 throw new \InvalidArgumentException('Appointment not found');
             }
 
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
+            }
+
             if ($appointment->status !== 'PENDING') {
                 throw new \InvalidArgumentException('Only pending appointments can be approved');
             }
@@ -216,14 +224,33 @@ class AppointmentService
     /**
      * Reject an appointment (Manager only).
      */
-    public function reject(int $id, int $managerId, string $reason): Appointment
-    {
-        $this->db->beginTransaction();
+public function reject(
+    int $id,
+    int $managerId,
+    string $reason,
+    ?string $userRole
+): Appointment {
+    if (!in_array($userRole, ['MANAGER', 'Administrator'], true)) {
+        throw new \InvalidArgumentException(
+            'Only managers can reject appointments'
+        );
+    }
+    
+
+    $this->db->beginTransaction();
 
         try {
             $appointment = $this->appointmentRepo->findById($id);
             if (!$appointment) {
                 throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
             }
 
             if ($appointment->status !== 'PENDING' && $appointment->status !== 'RESCHEDULE_REQUESTED') {
@@ -278,24 +305,73 @@ class AppointmentService
                 throw new \InvalidArgumentException('Appointment not found');
             }
 
-            // Customer can only request reschedule on their own appointment
-            if ($customerId !== null && $appointment->customerId !== $customerId) {
-                throw new \InvalidArgumentException('Access denied');
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
             }
 
-            // Check availability for new time slot
-            $workerId = $appointment->assignedUserId ?? ($data['assigned_user_id'] ?? null);
-            if ($workerId !== null) {
-                if ($this->appointmentRepo->hasConflict(
-                    (int) $workerId,
-                    $data['appointment_date'],
-                    $data['start_time'],
-                    $data['end_time'],
-                    $id
-                )) {
-                    throw new \InvalidArgumentException('The selected worker is not available at the new time');
-                }
-            }
+// Exactly one authorized actor must perform the reschedule.
+if (($customerId === null) === ($managerId === null)) {
+    throw new \InvalidArgumentException('Invalid reschedule authorization');
+}
+
+// Customer can only request reschedule on their own appointment.
+if ($customerId !== null) {
+    if ($appointment->customerId !== $customerId) {
+        throw new \InvalidArgumentException('Access denied');
+    }
+
+    // Customers cannot assign or change workers.
+    if (isset($data['assigned_user_id'])) {
+        throw new \InvalidArgumentException(
+            'Customers cannot change worker assignments'
+        );
+    }
+}
+
+// Determine the worker for the rescheduled appointment.
+$workerId = $appointment->assignedUserId;
+
+// Only managers can change worker assignments.
+if ($managerId !== null && isset($data['assigned_user_id'])) {
+    $assignedWorkerId = filter_var(
+        $data['assigned_user_id'],
+        FILTER_VALIDATE_INT
+    );
+
+    if ($assignedWorkerId === false || !$this->isActiveWorker($assignedWorkerId)) {
+        throw new \InvalidArgumentException(
+            'The selected user is not an active worker'
+        );
+    }
+
+    $workerId = $assignedWorkerId;
+}
+
+// Verify that an existing assigned worker is still active.
+if ($workerId !== null && !$this->isActiveWorker((int) $workerId)) {
+    throw new \InvalidArgumentException(
+        'The currently assigned worker is no longer active'
+    );
+}
+
+// Check availability for the new time slot.
+if ($workerId !== null) {
+    if ($this->appointmentRepo->hasConflict(
+        (int) $workerId,
+        $data['appointment_date'],
+        $data['start_time'],
+        $data['end_time'],
+        $id
+    )) {
+        throw new \InvalidArgumentException(
+            'The selected worker is not available at the new time'
+        );
+    }
+}
 
             $oldStatus = $appointment->status;
             $oldDate = $appointment->appointmentDate;
@@ -308,9 +384,8 @@ class AppointmentService
                 $data['start_time'],
                 $data['end_time']
             );
-
-            if (isset($data['assigned_user_id'])) {
-                $this->appointmentRepo->assignWorker($id, (int) $data['assigned_user_id']);
+            if ($managerId !== null && isset($data['assigned_user_id'])) {
+                $this->appointmentRepo->assignWorker($id, $assignedWorkerId);
             }
 
             // Determine new status
@@ -330,7 +405,7 @@ class AppointmentService
             if (isset($data['assigned_user_id'])) {
                 $appointment->assignedUserId = (int) $data['assigned_user_id'];
             }
-
+            $this->appointmentRepo->updateStatus($id, $newStatus);
             // Record status history
             $history = new AppointmentStatusHistory(
                 appointmentId: $id,
@@ -359,12 +434,26 @@ class AppointmentService
      */
     public function cancel(int $id, int $userId, string $userRole, ?string $reason = null): Appointment
     {
+
+        if (!in_array($userRole, ['CUSTOMER', 'MANAGER', 'Administrator'], true)) {
+    throw new \InvalidArgumentException(
+        'Only customers and managers can cancel appointments'
+    );
+}
         $this->db->beginTransaction();
 
         try {
             $appointment = $this->appointmentRepo->findById($id);
             if (!$appointment) {
                 throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
             }
 
             // Customer can only cancel their own appointments
@@ -425,6 +514,14 @@ class AppointmentService
                 throw new \InvalidArgumentException('Appointment not found');
             }
 
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
+            }
+
             // Workers can only complete their own assigned appointments
             if ($userRole === 'WORKER' && ($appointment->assignedUserId ?? null) !== $userId) {
                 throw new \InvalidArgumentException('Access denied: can only complete your own assigned appointments');
@@ -478,6 +575,14 @@ class AppointmentService
                 throw new \InvalidArgumentException('Appointment not found');
             }
 
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
+            }
+
             if ($appointment->status !== 'CONFIRMED') {
                 throw new \InvalidArgumentException('Only confirmed appointments can be marked as no-show');
             }
@@ -524,6 +629,14 @@ class AppointmentService
             $appointment = $this->appointmentRepo->findById($id);
             if (!$appointment) {
                 throw new \InvalidArgumentException('Appointment not found');
+            }
+
+            $allowedStatuses = ['PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED'];
+
+            if (!in_array($appointment->status, $allowedStatuses, true)) {
+                throw new \InvalidArgumentException(
+                    'Cannot reschedule an appointment with status ' . $appointment->status
+                );
             }
 
             // Check worker availability
@@ -640,5 +753,25 @@ class AppointmentService
     public function getToday(?int $workerId = null): array
     {
         return $this->appointmentRepo->getToday($workerId);
+    }
+
+    /**
+     * Check whether a user is an active worker.
+     */
+    private function isActiveWorker(int $workerId): bool
+    {
+        if ($workerId <= 0) {
+            return false;
+        }
+
+        $worker = $this->db->fetchAssociative(
+            'SELECT user_id FROM users
+             WHERE user_id = ?
+             AND role = ?
+             AND account_status = ?',
+            [$workerId, 'WORKER', 'ACTIVE']
+        );
+
+        return $worker !== false;
     }
 }

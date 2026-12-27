@@ -19,12 +19,17 @@ class ServiceController extends Controller
     private ServiceService $service;
     private AppointmentValidator $validator;
 
-    public function __construct($request, $response, ?array $user = null)
-    {
-        parent::__construct($request, $response, $user);
-        $this->service = new ServiceService();
-        $this->validator = new AppointmentValidator();
-    }
+public function __construct(
+    \App\Core\Application $app,
+    \App\Core\Request $request,
+    \App\Core\Response $response,
+    ?array $user = null
+) {
+    parent::__construct($app, $request, $response, $user);
+
+    $this->service = new ServiceService();
+    $this->validator = new AppointmentValidator();
+}
 
     /**
      * GET /api/services - List services

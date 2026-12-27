@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS appointment_status_history (
     id INT NOT NULL AUTO_INCREMENT,
     appointment_id INT NOT NULL,
     changed_by INT NULL,
-    old_status VARCHAR(30) NOT NULL,
+    old_status VARCHAR(30) NULL,
     new_status VARCHAR(30) NOT NULL,
     change_reason VARCHAR(255) NULL,
     old_date DATE NULL,

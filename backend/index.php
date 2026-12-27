@@ -7,6 +7,7 @@ require __DIR__ . '/../vendor/autoload.php';
 use App\Core\Application;
 use App\Core\Database;
 
+$appConfig = require __DIR__ . '/config/app.php';
 $config = require __DIR__ . '/config/database.php';
 
 // Start session (must be before any output)

@@ -48,7 +48,9 @@ class Service
             $data['description'] ?? null,
             (bool) ($data['is_active'] ?? true)
         );
-        $service->id = $data['id'] ?? null;
+       $service->id = isset($data['service_id'])
+    ? (int) $data['service_id']
+    : (isset($data['id']) ? (int) $data['id'] : null);
         $service->createdAt = $data['created_at'] ?? null;
         return $service;
     }

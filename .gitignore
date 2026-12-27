@@ -5,3 +5,12 @@ storage/logs/*.log
 .vscode/
 *.swp
 *~
+
+# Local integration test credentials
+.env.testing
+
+# PHPUnit cache
+.phpunit.cache/
+
+# Application logs
+storage/logs/*.log

@@ -47,18 +47,12 @@
 
                 <button type="button"
                     class="mgr-nav-item"
-                    data-section="profile">
+                    data-section="profile"
+                    id="customer-nav-profile">
                     My Profile
                 </button>
 
             </nav>
-
-                <button type="button"
-                    class="mgr-nav-item"
-                    data-section="profile"
-                    id="customer-nav-profile">
-                    Profile
-                </button>
 
             <div class="mgr-sidebar-footer">
                 <span class="mgr-role-badge">CUSTOMER</span>
@@ -359,40 +353,54 @@
 
                 <!-- PROFILE -->
                 <section class="mgr-section" id="section-profile">
-
-                    <section class="mgr-card cust-panel-card">
-
-                        <div class="mgr-card-header">
-                            <h3>My Profile</h3>
+                    <div class="profile-card">
+                        <div class="profile-avatar">C</div>
+                        <div class="profile-info">
+                            <h3 class="profile-name" id="customer-profile-name">--</h3>
+                            <span class="profile-role-badge" id="customer-profile-role">CUSTOMER</span>
+                            <p class="profile-handle" id="customer-profile-username">--</p>
                         </div>
+                        <button class="profile-edit-btn" id="customer-edit-profile-btn">Edit Profile</button>
+                    </div>
+                    <div class="profile-details-preview">
+                        <div class="profile-row">
+                            <span class="profile-label">Full Name</span>
+                            <span class="profile-value" id="customer-profile-name-value">--</span>
+                        </div>
+                        <div class="profile-row">
+                            <span class="profile-label">Username</span>
+                            <span class="profile-value" id="customer-profile-username-value">--</span>
+                        </div>
+                        <div class="profile-row">
+                            <span class="profile-label">Role</span>
+                            <span class="profile-value" id="customer-profile-role-value">CUSTOMER</span>
+                        </div>
+                    </div>
+                </section>
 
-                        <div class="mgr-modal-body cust-profile-fields">
-
+                <!-- Profile Modal -->
+                <dialog class="profile-modal" id="customer-profile-modal">
+                    <div class="profile-modal-content">
+                        <button class="profile-modal-close" id="customer-profile-modal-close">×</button>
+                        <h3>Account Details</h3>
+                        <div class="profile-modal-form">
                             <label for="customer-profile-name">Full Name</label>
-                            <input
-                                type="text"
-                                id="customer-profile-name"
-                                class="mgr-input"
-                                readonly>
-
+                            <input type="text" id="customer-profile-name" class="mgr-input" readonly>
                             <label for="customer-profile-username">Username</label>
-                            <input
-                                type="text"
-                                id="customer-profile-username"
-                                class="mgr-input"
-                                readonly>
-
+                            <input type="text" id="customer-profile-username" class="mgr-input" readonly>
+                            <label for="customer-profile-email">Email Address</label>
+                            <input type="email" id="customer-profile-email" class="mgr-input" readonly>
+                            <label for="customer-profile-phone">Phone Number</label>
+                            <input type="tel" id="customer-profile-phone" class="mgr-input" readonly>
                             <label for="customer-profile-role">Role</label>
-                            <input
-                                type="text"
-                                id="customer-profile-role"
-                                class="mgr-input"
-                                value="CUSTOMER"
-                                readonly>
-
+                            <input type="text" id="customer-profile-role" class="mgr-input" readonly value="CUSTOMER">
                         </div>
-
-                    </section>
+                        <div class="profile-modal-actions">
+                            <button class="mgr-btn mgr-btn-ghost" id="customer-profile-modal-cancel">Cancel</button>
+                            <button class="mgr-btn mgr-btn-primary" id="customer-profile-modal-save">Save Changes</button>
+                        </div>
+                    </div>
+                </dialog>
 
                 </section>
 
@@ -403,6 +411,7 @@
     </div>
 
     <script src="../../assets/js/customer-shell.js" defer></script>
+    <script src="../../assets/js/profile-modal.js" defer></script>
 
 </body>
 </html>

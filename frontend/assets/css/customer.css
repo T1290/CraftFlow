@@ -31,45 +31,6 @@ body {
     background: var(--cust-bg);
 }
 
-/* Sidebar */
-.mgr-sidebar {
-    background: var(--cust-surface);
-    border-right: 1px solid var(--cust-border);
-}
-
-.mgr-brand h1 {
-    color: var(--cust-primary);
-    letter-spacing: 0.04em;
-}
-
-.mgr-brand p {
-    color: var(--cust-muted);
-}
-
-.mgr-nav-item {
-    color: var(--cust-muted);
-    border-radius: var(--cust-radius-sm);
-    font-weight: 600;
-}
-
-.mgr-nav-item:hover {
-    background: var(--cust-soft-teal);
-    color: var(--cust-primary);
-}
-
-.mgr-nav-item.active {
-    background: var(--cust-primary);
-    color: #FFFFFF;
-    border-left: 4px solid var(--cust-accent);
-}
-
-.mgr-role-badge {
-    background: var(--cust-soft-teal);
-    color: var(--cust-primary);
-    border: 1px solid var(--cust-border);
-    font-weight: 700;
-}
-
 /* Topbar */
 .mgr-topbar {
     background: var(--cust-surface);
@@ -277,7 +238,10 @@ body {
     flex-direction: column;
     gap: 6px;
 }
-
+#customer-order-form .mgr-form-group {
+    margin-bottom: 18px;
+    gap: 10px;
+}
 .mgr-form-group label,
 .cust-profile-fields label {
     font-size: 13px;
@@ -347,4 +311,15 @@ body {
     .mgr-form-grid {
         grid-template-columns: 1fr;
     }
+}
+/* Customer Order Form spacing */
+#customer-order-form .mgr-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px !important;
+    margin-bottom: 24px !important;
+}
+#customer-order-form label {
+    margin-bottom: 8px !important;
+    display: block;
 }

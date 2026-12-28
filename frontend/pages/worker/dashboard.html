@@ -4,29 +4,39 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WORKSHOP | Worker Dashboard</title>
-    <link rel="stylesheet" href="../../assets/css/manager.css">
+   <link rel="stylesheet" href="../../assets/css/manager.css?v=20261230">
     <link rel="stylesheet" href="../../assets/css/worker.css">
 </head>
 <body class="worker-dashboard">
 
-    <div class="mgr-shell">
+    <div class="mgr-shell" data-role="worker" data-api-base="../../../backend/index.php/api">
 
         <!-- =========================================
              SIDEBAR NAVIGATION
         ========================================== -->
         <aside class="mgr-sidebar" aria-label="Worker Navigation">
 
-            <div class="mgr-brand">
-                <h1>WORKSHOP</h1>
-                <p>Worker Dashboard</p>
-            </div>
+<div class="mgr-brand">
+    <h1>WORKSHOP</h1>
+    <p>Worker Dashboard</p>
+
+    <button
+        type="button"
+        class="mgr-sidebar-toggle"
+        id="worker-sidebar-toggle"
+        aria-label="Collapse sidebar"
+        title="Collapse sidebar"
+    >
+        ‹
+    </button>
+</div>
 
             <nav class="mgr-nav" id="worker-nav">
                 <button type="button" class="mgr-nav-item active" data-section="overview">Overview</button>
                 <button type="button" class="mgr-nav-item" data-section="appointments">My Appointments</button>
                 <button type="button" class="mgr-nav-item" data-section="today">Today's Work</button>
                 <button type="button" class="mgr-nav-item" data-section="completed">Completed Work</button>
-                <button type="button" class="mgr-nav-item" data-section="profile">My Profile</button>
+                <button type="button" class="mgr-nav-item" data-section="profile" id="worker-nav-profile">My Profile</button>
             </nav>
 
             <div class="mgr-sidebar-footer">
@@ -229,32 +239,106 @@
 
                 <!-- PROFILE -->
                 <section class="mgr-section" id="section-profile" aria-label="My Profile">
-
-                    <div class="mgr-overview-heading">
-                        <div>
-                            <h2>My Profile</h2>
-                            <p>Your workshop account details.</p>
+                    <div class="profile-card">
+                        <div class="profile-avatar">W</div>
+                        <div class="profile-info">
+                            <h3 class="profile-name" id="worker-profile-name">--</h3>
+                            <span class="profile-role-badge" id="worker-profile-role">WORKER</span>
+                            <p class="profile-handle" id="worker-profile-username">--</p>
                         </div>
+                        <button class="profile-edit-btn" id="worker-edit-profile-btn">Edit Profile</button>
                     </div>
-
-                    <section class="mgr-card wrk-panel-card">
-                        <div class="mgr-card-header">
-                            <h3>My Profile</h3>
-                        </div>
-
-                        <div class="mgr-modal-body wrk-profile-fields">
-                            <label for="worker-profile-name">Full Name</label>
-                            <input type="text" id="worker-profile-name" class="mgr-input" readonly>
-
-                            <label for="worker-profile-username">Username</label>
-                            <input type="text" id="worker-profile-username" class="mgr-input" readonly>
-
-                            <label for="worker-profile-role">Role</label>
-                            <input type="text" id="worker-profile-role" class="mgr-input" value="WORKER" readonly>
-                        </div>
-                    </section>
-
                 </section>
+
+                <!-- Profile Modal -->
+                <dialog class="profile-modal" id="worker-profile-modal">
+                    <div class="profile-modal-content">
+                        <button class="profile-modal-close" id="worker-profile-modal-close">×</button>
+                        <h3>Account Details</h3>
+                        <div class="profile-modal-form">
+                            <label for="worker-profile-name">Full Name</label>
+                            <input type="text" id="worker-profile-name-input" class="mgr-input" readonly>
+                            <label for="worker-profile-username">Username</label>
+                            <input type="text" id="worker-profile-username-input" class="mgr-input" readonly>
+                            <label for="worker-profile-email">Email Address</label>
+                            <input type="email" id="worker-profile-email-input" class="mgr-input" readonly>
+                            <label for="worker-profile-phone">Phone Number</label>
+                            <input type="tel" id="worker-profile-phone-input" class="mgr-input" readonly>
+                            <label for="worker-profile-role">Role</label>
+                            <input type="text" id="worker-profile-role-input" class="mgr-input" readonly value="WORKER">
+                        </div>
+                        <div class="profile-modal-form">
+                        <h4>Change Password</h4>
+
+<label for="worker-profile-current-password">Current Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="worker-profile-current-password"
+           class="mgr-input" autocomplete="current-password">
+    <button type="button" class="profile-password-toggle"
+            id="worker-profile-current-password-toggle"
+            aria-label="Show current password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+
+<label for="worker-profile-new-password">New Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="worker-profile-new-password"
+           class="mgr-input" minlength="6" autocomplete="new-password">
+    <button type="button" class="profile-password-toggle"
+            id="worker-profile-new-password-toggle"
+            aria-label="Show new password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+
+<label for="worker-profile-confirm-password">Confirm New Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="worker-profile-confirm-password"
+           class="mgr-input" minlength="6" autocomplete="new-password">
+    <button type="button" class="profile-password-toggle"
+            id="worker-profile-confirm-password-toggle"
+            aria-label="Show confirmation password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5 7 10 7 10-7 10-7-3.5-7-10-7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+</div>
+<div class="profile-modal-actions">
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-ghost"
+        id="worker-profile-password-change">
+        Change Password
+    </button>
+
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-ghost"
+        id="worker-profile-modal-cancel">
+        Cancel
+    </button>
+
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-primary"
+        id="worker-profile-modal-save">
+        Save Changes
+    </button>
+</div>
+                    </div>
+                </dialog>
 
             </main>
 
@@ -263,6 +347,7 @@
     </div>
 
     <script src="../../assets/js/worker-shell.js" defer></script>
+    <script src="../../assets/js/profile-modal.js" defer></script>
 
 </body>
 </html>

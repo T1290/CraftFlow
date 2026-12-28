@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Database;
 use Doctrine\DBAL\Exception as DBALException;
 
+use App\Repositories\UserRepository;
 /**
  * Auth Controller
  *
@@ -96,6 +97,7 @@ class AuthController extends Controller
         $email = $this->input('email');
         $phoneNumber = $this->input('phone_number');
         $password = $this->input('password');
+        $confirmPassword = $this->input('confirm_password');
         $role = 'CUSTOMER';
 
         if (!$fullName || !$username || !$password) {
@@ -105,7 +107,24 @@ class AuthController extends Controller
             );
             return;
         }
+if (
+    !is_string($confirmPassword) ||
+    $confirmPassword === ''
+) {
+    $this->response->error(
+        'Password confirmation is required',
+        Response::UNPROCESSABLE_ENTITY
+    );
+    return;
+}
 
+if ($password !== $confirmPassword) {
+    $this->response->error(
+        'Passwords do not match',
+        Response::UNPROCESSABLE_ENTITY
+    );
+    return;
+}
         if (strlen($password) < 6) {
             $this->response->error(
                 'Password must be at least 6 characters',
@@ -195,7 +214,97 @@ class AuthController extends Controller
             );
         }
     }
+    public function changePassword(): void
+{
+    if (!$this->isAuthenticated() || !$this->getUserId()) {
+        $this->response->error(
+            'Authentication required',
+            Response::UNAUTHORIZED
+        );
+        return;
+    }
 
+    $currentPassword = $this->input('current_password');
+    $newPassword = $this->input('new_password');
+
+    if (
+        !is_string($currentPassword) ||
+        !is_string($newPassword) ||
+        $currentPassword === '' ||
+        $newPassword === ''
+    ) {
+        $this->response->error(
+            'Current password and new password are required',
+            Response::UNPROCESSABLE_ENTITY
+        );
+        return;
+    }
+
+    if (strlen($newPassword) < 6) {
+        $this->response->error(
+            'New password must be at least 6 characters',
+            Response::UNPROCESSABLE_ENTITY
+        );
+        return;
+    }
+
+    try {
+        $repository = new UserRepository();
+        $user = $repository->findById($this->getUserId());
+
+        if (!$user || !password_verify(
+            $currentPassword,
+            $user->passwordHash
+        )) {
+            $this->response->error(
+                'Current password is incorrect',
+                Response::UNAUTHORIZED
+            );
+            return;
+        }
+
+        $passwordHash = password_hash(
+            $newPassword,
+            PASSWORD_DEFAULT
+        );
+
+        if (!$repository->updatePassword(
+            $this->getUserId(),
+            $passwordHash
+        )) {
+            $this->response->error(
+                'Unable to update password',
+                Response::INTERNAL_SERVER_ERROR
+            );
+            return;
+        }
+
+        session_regenerate_id(true);
+
+        $this->logAudit(
+            $this->getUserId(),
+            'UPDATE_PASSWORD',
+            'user',
+            $this->getUserId()
+        );
+
+        $this->response->success(
+            null,
+            'Password changed successfully'
+        );
+
+    } catch (DBALException $e) {
+        error_log(
+            'CraftFlow password change database error: ' .
+            $e->getMessage()
+        );
+
+        $this->response->error(
+            'Password change failed',
+            Response::INTERNAL_SERVER_ERROR
+        );
+    }
+}
     public function logout(): void
     {
         if ($this->isAuthenticated()) {

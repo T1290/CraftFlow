@@ -18,6 +18,82 @@ const mobileBackToWelcomeBtn = document.getElementById("mobile-back-to-welcome")
 const loginForm = document.getElementById("login-form");
 const registerForm = document.getElementById("register-form");
 
+/* -----------------------------------------
+   LOGIN PASSWORD VISIBILITY
+----------------------------------------- */
+
+const loginPassword = document.getElementById("login-password");
+const loginPasswordToggle = document.getElementById("login-password-toggle");
+
+loginPasswordToggle?.addEventListener("click", () => {
+    if (!loginPassword) return;
+
+    const isPasswordHidden = loginPassword.type === "password";
+
+    loginPassword.type = isPasswordHidden ? "text" : "password";
+
+    loginPasswordToggle.setAttribute(
+        "aria-label",
+        isPasswordHidden ? "Hide password" : "Show password"
+    );
+
+    loginPasswordToggle.setAttribute(
+        "aria-pressed",
+        String(isPasswordHidden)
+    );
+});
+/* -----------------------------------------
+   REGISTRATION PASSWORD VISIBILITY
+----------------------------------------- */
+
+const registerPassword = document.getElementById("register-password");
+const registerPasswordToggle = document.getElementById("register-password-toggle");
+
+registerPasswordToggle?.addEventListener("click", () => {
+    if (!registerPassword) return;
+
+    const isPasswordHidden = registerPassword.type === "password";
+
+    registerPassword.type = isPasswordHidden ? "text" : "password";
+
+    registerPasswordToggle.setAttribute(
+        "aria-label",
+        isPasswordHidden ? "Hide password" : "Show password"
+    );
+
+    registerPasswordToggle.setAttribute(
+        "aria-pressed",
+        String(isPasswordHidden)
+    );
+});
+const registerConfirmPassword = document.getElementById(
+    "register-confirm-password"
+);
+
+const registerConfirmPasswordToggle = document.getElementById(
+    "register-confirm-password-toggle"
+);
+
+registerConfirmPasswordToggle?.addEventListener("click", () => {
+    if (!registerConfirmPassword) return;
+
+    const isPasswordHidden = registerConfirmPassword.type === "password";
+
+    registerConfirmPassword.type = isPasswordHidden ? "text" : "password";
+
+    registerConfirmPasswordToggle.setAttribute(
+        "aria-label",
+        isPasswordHidden
+            ? "Hide confirmation password"
+            : "Show confirmation password"
+    );
+
+    registerConfirmPasswordToggle.setAttribute(
+        "aria-pressed",
+        String(isPasswordHidden)
+    );
+});
+
 const authTitle = document.getElementById("auth-title");
 const authDescription = document.getElementById("auth-description");
 
@@ -229,8 +305,21 @@ registerForm?.addEventListener("submit", async (event) => {
         username: document.getElementById("register-username")?.value.trim() || "",
         email: document.getElementById("register-email")?.value.trim() || "",
         phone_number: document.getElementById("register-phone")?.value.trim() || "",
-        password: document.getElementById("register-password")?.value || ""
+        password: document.getElementById("register-password")?.value || "",
+        password: document.getElementById("register-password")?.value || "",
+confirm_password: registerConfirmPassword?.value || ""
     };
+    const confirmPassword = registerConfirmPassword?.value || "";
+
+clearMessage(registerMessage);
+
+if (payload.password !== confirmPassword) {
+    showMessage(
+        registerMessage,
+        "Passwords do not match. Please try again."
+    );
+    return;
+}
 
     clearMessage(registerMessage);
 

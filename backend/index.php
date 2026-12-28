@@ -31,6 +31,7 @@ $router->add('POST', '/api/auth/login', 'AuthController@login');
 $router->add('POST', '/api/auth/register', 'AuthController@register');
 $router->add('POST', '/api/auth/logout', 'AuthController@logout');
 $router->add('GET', '/api/auth/me', 'AuthController@me');
+$router->add('POST', '/api/auth/change-password', 'AuthController@changePassword');
 
 // ============================================================================
 // Service Routes (Appointment Management)
@@ -40,6 +41,16 @@ $router->add('POST', '/api/services', 'ServiceController@store');
 $router->add('GET', '/api/services/{id}', 'ServiceController@show');
 $router->add('PUT', '/api/services/{id}', 'ServiceController@update');
 $router->add('DELETE', '/api/services/{id}', 'ServiceController@destroy');
+
+// ============================================================================
+// Worker Management Routes
+// ============================================================================
+$router->add('GET', '/api/workers', 'WorkerController@index');
+$router->add('POST', '/api/workers', 'WorkerController@store');
+$router->add('GET', '/api/workers/{id}', 'WorkerController@show');
+$router->add('PUT', '/api/workers/{id}', 'WorkerController@update');
+$router->add('PUT', '/api/workers/{id}/status', 'WorkerController@updateStatus');
+$router->add('DELETE', '/api/workers/{id}', 'WorkerController@destroy');
 
 // ============================================================================
 // Appointment Routes (Appointment Management)
@@ -58,6 +69,22 @@ $router->add('PUT', '/api/appointments/{id}/no-show', 'AppointmentController@noS
 $router->add('PUT', '/api/appointments/{id}/assign-worker', 'AppointmentController@assignWorker');
 $router->add('GET', '/api/appointments/availability', 'AppointmentController@checkAvailability');
 $router->add('GET', '/api/appointments/history/{id}', 'AppointmentController@history');
+
+// ============================================================================
+// Order Management Routes
+// ============================================================================
+$router->add('GET', '/api/orders', 'OrderController@index');
+$router->add('POST', '/api/orders', 'OrderController@store');
+$router->add('GET', '/api/orders/{id}', 'OrderController@show');
+$router->add('PUT', '/api/orders/{id}/pricing', 'OrderController@updatePricing');
+// ============================================================================
+// Payment Management Routes
+// ============================================================================
+$router->add('GET', '/api/payments', 'PaymentController@index');
+$router->add('POST', '/api/payments', 'PaymentController@store');
+$router->add('POST', '/api/payments/{id}/approve', 'PaymentController@approve');
+$router->add('POST', '/api/payments/{id}/reject', 'PaymentController@reject');
+$router->add('POST', '/api/payments/record', 'PaymentController@record');
 
 // ============================================================================
 // Dashboard Routes

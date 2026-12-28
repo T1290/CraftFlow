@@ -44,29 +44,104 @@ button {
 .mgr-sidebar {
     width: 250px;
     min-height: 100vh;
-    background: var(--primary-dark);
-    color: var(--surface);
+    background: var(--surface);
+    color: var(--primary);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
-    padding: 24px 16px;
+       padding: 24px 16px;
+    border-right: 1px solid var(--border);
+    transition: width .25s ease, padding .25s ease;
+}
+/* Collapsed sidebar */
+.mgr-sidebar.collapsed {
+    width: 76px;
+    min-width: 76px;
+    padding-left: 10px;
+    padding-right: 10px;
 }
 
+.mgr-sidebar.collapsed .mgr-brand h1,
+.mgr-sidebar.collapsed .mgr-brand p,
+.mgr-sidebar.collapsed .mgr-role-badge {
+    display: none;
+}
+
+.mgr-sidebar.collapsed .mgr-brand {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.mgr-sidebar.collapsed .mgr-nav-item {
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+    text-align: center;
+    padding-left: 5px;
+    padding-right: 5px;
+    font-size: 0;
+}
+
+.mgr-sidebar.collapsed .mgr-nav-item::before {
+    content: attr(data-short-label);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--primary);
+}
+
+.mgr-sidebar.collapsed .mgr-nav-item.active::before {
+    color: #FFFFFF;
+}
+
+.mgr-sidebar.collapsed .mgr-sidebar-footer {
+    align-items: center;
+}
+
+.mgr-sidebar.collapsed .mgr-btn {
+    width: 100%;
+    font-size: 11px;
+    padding: 10px 2px;
+}
 .mgr-brand {
     padding: 4px 10px 25px;
-    border-bottom: 1px solid rgba(255,255,255,.15);
+    border-bottom: 1px solid var(--border);
+}
+.mgr-sidebar-toggle {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--primary);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+}
+
+.mgr-sidebar-toggle:hover {
+    background: var(--background);
+}
+
+@media (hover: none), (pointer: coarse) {
+    .mgr-sidebar-toggle {
+        display: none;
+    }
 }
 
 .mgr-brand h1 {
     margin: 0;
     font-size: 23px;
     letter-spacing: 1px;
+    color: var(--primary);
 }
 
 .mgr-brand p {
     margin: 6px 0 0;
     font-size: 13px;
-    color: rgba(255,255,255,.7);
+    color: var(--muted);
 }
 
 .mgr-nav {
@@ -80,23 +155,29 @@ button {
     width: 100%;
     padding: 12px 14px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 10px;
     background: transparent;
-    color: rgba(255,255,255,.85);
+    color: var(--muted);
     text-align: left;
     transition: background .2s, color .2s;
+    font-weight: 600;
 }
 
-.mgr-nav-item:hover,
+.mgr-nav-item:hover {
+    background: rgba(11, 79, 85, 0.06);
+    color: var(--primary);
+}
+
 .mgr-nav-item.active {
     background: var(--primary);
-    color: white;
+    color: #FFFFFF;
+    border-left: 4px solid var(--accent);
 }
 
 .mgr-sidebar-footer {
     margin-top: auto;
     padding-top: 22px;
-    border-top: 1px solid rgba(255,255,255,.15);
+    border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -106,7 +187,9 @@ button {
     font-size: 12px;
     font-weight: 700;
     letter-spacing: .7px;
-    color: white;
+    color: var(--primary);
+    background: rgba(11, 79, 85, 0.06);
+    border: 1px solid var(--border);
 }
 
 .mgr-main {
@@ -285,12 +368,12 @@ button {
 
 .mgr-btn-ghost {
     background: transparent;
-    color: white;
-    border-color: rgba(255,255,255,.35);
+    color: var(--primary);
+    border-color: var(--border);
 }
 
 .mgr-btn-ghost:hover {
-    background: rgba(255,255,255,.1);
+    background: var(--background);
 }
 
 .mgr-table-wrap {
@@ -600,21 +683,6 @@ button {
    PROFILE SUMMARY CARD & MODAL (SHARED)
    ========================================= */
 
-/* Active nav item: Ocean Teal fill with Coral left accent bar */
-.mgr-nav-item.active {
-    position: relative;
-}
-.mgr-nav-item.active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: var(--accent);
-    border-radius: 8px 0 0 8px;
-}
-
 /* Profile Summary Card */
 .profile-card {
     background: var(--surface);
@@ -827,4 +895,77 @@ button {
         align-self: flex-start;
         margin-top: 12px;
     }
+}
+
+/* Form helper text */
+.form-helper {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 500;
+}
+
+/* Appointment table status badges */
+.status-pending { color: #b45309; }
+.status-confirmed { color: #16865b; }
+.status-completed { color: #16865b; }
+.status-cancelled { color: #d64242; }
+.status-rejected { color: #d64242; }
+.status-reschedule_requested { color: #b45309; }
+.status-no_show { color: #d64242; }
+.status-unknown { color: var(--muted); }
+/* Profile Password Visibility */
+.profile-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.profile-password-wrapper input {
+    padding-right: 44px;
+}
+
+.profile-password-toggle {
+    position: absolute;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.profile-password-toggle:hover {
+    color: var(--primary);
+}
+
+.profile-password-toggle svg {
+    width: 19px;
+    height: 19px;
+}
+/* Refresh button loading animation */
+.refresh-spinner {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 7px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: middle;
+    animation: refresh-spin 0.7s linear infinite;
+}
+
+@keyframes refresh-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.mgr-btn:disabled {
+    cursor: wait;
+    opacity: 0.7;
 }

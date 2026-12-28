@@ -19,14 +19,48 @@
     const modalClose = document.getElementById(id("profile-modal-close"));
     const modalCancel = document.getElementById(id("profile-modal-cancel"));
     const modalSave = document.getElementById(id("profile-modal-save"));
+
+    // Profile summary card elements (read-only preview)
     const nameEl = document.getElementById(id("profile-name"));
     const usernameEl = document.getElementById(id("profile-username"));
-    const emailEl = document.getElementById(id("profile-email"));
-    const phoneEl = document.getElementById(id("profile-phone"));
     const roleEl = document.getElementById(id("profile-role"));
+
+    // Modal input fields
+    const modalNameEl = document.getElementById(id("profile-name-input"));
+    const modalUsernameEl = document.getElementById(id("profile-username-input"));
+    const modalEmailEl = document.getElementById(id("profile-email-input"));
+    const modalPhoneEl = document.getElementById(id("profile-phone-input"));
+    const modalRoleEl = document.getElementById(id("profile-role-input"));
+    // Password change fields
+const currentPasswordEl = document.getElementById(id("profile-current-password"));
+const newPasswordEl = document.getElementById(id("profile-new-password"));
+const confirmPasswordEl = document.getElementById(id("profile-confirm-password"));
+const passwordChangeBtn = document.getElementById(id("profile-password-change"));
     const sidebarProfileBtn = document.getElementById(id("nav-profile"));
 
     let currentUser = null;
+    // Password visibility toggles
+function setupPasswordToggle(fieldSuffix, label) {
+    const input = document.getElementById(id(fieldSuffix));
+    const toggle = document.getElementById(id(`${fieldSuffix}-toggle`));
+
+    if (!input || !toggle) return;
+
+    toggle.addEventListener("click", () => {
+        const showing = input.type === "password";
+
+        input.type = showing ? "text" : "password";
+        toggle.setAttribute(
+            "aria-label",
+            `${showing ? "Hide" : "Show"} ${label}`
+        );
+        toggle.setAttribute("aria-pressed", String(showing));
+    });
+}
+
+setupPasswordToggle("profile-current-password", "current password");
+setupPasswordToggle("profile-new-password", "new password");
+setupPasswordToggle("profile-confirm-password", "confirmation password");
 
     async function loadProfile() {
         try {
@@ -47,16 +81,16 @@
             const displayPhone = currentUser.phone_number || "--";
 
             // Profile summary card (read-only preview)
-            if (nameEl && nameEl.tagName !== "INPUT") nameEl.textContent = displayName;
-            if (usernameEl && usernameEl.tagName !== "INPUT") usernameEl.textContent = displayUsername;
-            if (roleEl && roleEl.tagName !== "INPUT") roleEl.textContent = displayRole;
+            if (nameEl) nameEl.textContent = displayName;
+            if (usernameEl) usernameEl.textContent = displayUsername;
+            if (roleEl) roleEl.textContent = displayRole;
 
             // Modal input fields
-            if (nameEl && nameEl.tagName === "INPUT") nameEl.value = currentUser.full_name || "";
-            if (usernameEl && usernameEl.tagName === "INPUT") usernameEl.value = currentUser.username || "";
-            if (emailEl) emailEl.value = currentUser.email || "";
-            if (phoneEl) phoneEl.value = currentUser.phone_number || "";
-            if (roleEl && roleEl.tagName === "INPUT") roleEl.value = displayRole;
+            if (modalNameEl) modalNameEl.value = currentUser.full_name || "";
+            if (modalUsernameEl) modalUsernameEl.value = currentUser.username || "";
+            if (modalEmailEl) modalEmailEl.value = currentUser.email || "";
+            if (modalPhoneEl) modalPhoneEl.value = currentUser.phone_number || "";
+            if (modalRoleEl) modalRoleEl.value = displayRole;
         } catch (_) {
             // Profile data is non-critical; fail silently
         }
@@ -81,6 +115,65 @@
     modalSave?.addEventListener("click", () => {
         closeModal();
     });
+
+    // Change account password
+passwordChangeBtn?.addEventListener("click", async () => {
+    const currentPassword = currentPasswordEl?.value ?? "";
+    const newPassword = newPasswordEl?.value ?? "";
+    const confirmPassword = confirmPasswordEl?.value ?? "";
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+        alert("Please complete all password fields.");
+        return;
+    }
+
+    if (newPassword.length < 6) {
+        alert("New password must be at least 6 characters.");
+        return;
+    }
+
+    if (newPassword !== confirmPassword) {
+        alert("New password and confirmation do not match.");
+        return;
+    }
+
+    const originalText = passwordChangeBtn.textContent;
+    passwordChangeBtn.disabled = true;
+    passwordChangeBtn.textContent = "Changing...";
+
+    try {
+        const response = await fetch(`${apiBase}/auth/change-password`, {
+            method: "POST",
+            credentials: "include",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                current_password: currentPassword,
+                new_password: newPassword
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success !== true) {
+            throw new Error(result.message || "Password change failed.");
+        }
+
+        alert(result.message || "Password changed successfully.");
+
+        currentPasswordEl.value = "";
+        newPasswordEl.value = "";
+        confirmPasswordEl.value = "";
+
+    } catch (error) {
+        alert(error.message || "Unable to change password.");
+    } finally {
+        passwordChangeBtn.disabled = false;
+        passwordChangeBtn.textContent = originalText;
+    }
+});
 
     // Click backdrop to close
     modal?.addEventListener("click", (event) => {

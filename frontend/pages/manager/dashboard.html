@@ -4,19 +4,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WORKSHOP | Manager Dashboard</title>
-    <link rel="stylesheet" href="../../assets/css/manager.css">
-</head>
+   <link rel="stylesheet" href="../../assets/css/manager.css?v=20261230">
 <body>
-    <div class="mgr-shell">
+    <div class="mgr-shell" data-role="manager" data-api-base="../../../backend/index.php/api">
 
         <!-- =========================================
              SIDEBAR NAVIGATION
         ========================================== -->
         <aside class="mgr-sidebar" aria-label="Manager Navigation">
-            <div class="mgr-brand">
-                <h1>WORKSHOP</h1>
-                <p>Manager Console</p>
-            </div>
+<div class="mgr-brand">
+    <h1>WORKSHOP</h1>
+    <p>Manager Console</p>
+
+    <button
+        type="button"
+        class="mgr-sidebar-toggle"
+        id="manager-sidebar-toggle"
+        aria-label="Collapse sidebar"
+        title="Collapse sidebar"
+    >
+        ‹
+    </button>
+</div>
 
             <nav class="mgr-nav" id="mgr-nav">
                 <button type="button" class="mgr-nav-item active" data-section="overview">Overview</button>
@@ -31,6 +40,7 @@
                 <button type="button" class="mgr-nav-item" data-section="reports">Reports</button>
                 <button type="button" class="mgr-nav-item" data-section="customers">Customers</button>
                 <button type="button" class="mgr-nav-item" data-section="audit">Activity History</button>
+                <button type="button" class="mgr-nav-item" data-section="profile" id="manager-nav-profile">Profile</button>
             </nav>
 
             <div class="mgr-sidebar-footer">
@@ -161,7 +171,7 @@
                             type="search"
                             class="mgr-input"
                             id="orders-search"
-                            placeholder="Search by order ID or customer..."
+                            placeholder="Search by order #, customer, or status..."
                             aria-label="Search orders"
                         >
                         <select class="mgr-select" id="orders-status" aria-label="Filter orders by status">
@@ -224,16 +234,21 @@
                         <table class="mgr-table">
                             <thead>
                                 <tr>
+                                    <th>ID</th>
                                     <th>Date &amp; Time</th>
                                     <th>Customer</th>
                                     <th>Service</th>
+                                    <th>Start</th>
+                                    <th>End</th>
+                                    <th>Purpose</th>
                                     <th>Status</th>
+                                    <th>Worker</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="appointments-tbody">
                                 <tr>
-                                    <td colspan="5" class="mgr-empty">No appointments loaded yet.</td>
+                                    <td colspan="10" class="mgr-empty">No appointments loaded yet.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -254,7 +269,7 @@
                             type="search"
                             class="mgr-input"
                             id="workers-search"
-                            placeholder="Search by worker name or role..."
+                            placeholder="Search by worker name, skill, or status..."
                             aria-label="Search workers"
                         >
                     </div>
@@ -294,7 +309,7 @@
                             type="search"
                             class="mgr-input"
                             id="tasks-search"
-                            placeholder="Search task or worker..."
+                            placeholder="Search by task title, order #, or worker..."
                             aria-label="Search tasks"
                         >
                         <select class="mgr-select" id="tasks-status" aria-label="Filter tasks by status">
@@ -343,7 +358,7 @@
                             type="search"
                             class="mgr-input"
                             id="inventory-search"
-                            placeholder="Search material..."
+                            placeholder="Search by material name, SKU, or category..."
                             aria-label="Search materials"
                         >
                         <label class="mgr-check">
@@ -386,7 +401,7 @@
                             type="search"
                             class="mgr-input"
                             id="services-search"
-                            placeholder="Search services..."
+                            placeholder="Search by service name or category..."
                             aria-label="Search services"
                         >
                         <select class="mgr-select" id="services-status" aria-label="Filter services by availability">
@@ -433,7 +448,7 @@
                             type="search"
                             class="mgr-input"
                             id="payments-search"
-                            placeholder="Search payment or order reference..."
+                            placeholder="Search by receipt #, order #, or customer..."
                             aria-label="Search payments"
                         >
                         <select class="mgr-select" id="payments-status" aria-label="Filter payments by status">
@@ -479,7 +494,7 @@
                             type="search"
                             class="mgr-input"
                             id="deliveries-search"
-                            placeholder="Search order or customer..."
+                            placeholder="Search by order #, customer, or address..."
                             aria-label="Search deliveries"
                         >
                         <select class="mgr-select" id="deliveries-status" aria-label="Filter deliveries by status">
@@ -523,6 +538,9 @@
                     <div class="mgr-toolbar">
                         <input type="date" class="mgr-input" id="report-from" aria-label="Report start date">
                         <input type="date" class="mgr-input" id="report-to" aria-label="Report end date">
+                        <p class="form-helper">
+                            Leave blank to view all-time workshop totals, or filter by start and end dates.
+                        </p>
                         <button type="button" class="mgr-btn mgr-btn-outline" id="report-print-btn">
                             Print / Export
                         </button>
@@ -562,7 +580,7 @@
                             type="search"
                             class="mgr-input"
                             id="customers-search"
-                            placeholder="Search customer name, email, phone..."
+                            placeholder="Search by customer name, email, or phone..."
                             aria-label="Search customers"
                         >
                     </div>
@@ -601,7 +619,7 @@
                             type="search"
                             class="mgr-input"
                             id="audit-search"
-                            placeholder="Search activity, user, or action..."
+                            placeholder="Search by user, action, or module..."
                             aria-label="Search activity history"
                         >
                         <input type="date" class="mgr-input" id="audit-date" aria-label="Filter activity by date">
@@ -627,6 +645,19 @@
                     </div>
                 </section>
 
+                <!-- PROFILE -->
+                <section class="mgr-section" id="section-profile">
+                    <div class="profile-card">
+                        <div class="profile-avatar">M</div>
+                        <div class="profile-info">
+                            <h3 class="profile-name" id="manager-profile-name">--</h3>
+                            <span class="profile-role-badge" id="manager-profile-role">MANAGER</span>
+                            <p class="profile-handle" id="manager-profile-username">--</p>
+                        </div>
+                        <button class="profile-edit-btn" id="manager-edit-profile-btn">Edit Profile</button>
+                    </div>
+                </section>
+
             </main>
         </div>
     </div>
@@ -645,7 +676,98 @@
         </form>
     </dialog>
 
+    <!-- Profile Modal -->
+    <dialog class="profile-modal" id="manager-profile-modal">
+        <div class="profile-modal-content">
+            <button class="profile-modal-close" id="manager-profile-modal-close">×</button>
+            <h3>Account Details</h3>
+            <div class="profile-modal-form">
+                <label for="manager-profile-name">Full Name</label>
+                <input type="text" id="manager-profile-name-input" class="mgr-input" readonly>
+                <label for="manager-profile-username">Username</label>
+                <input type="text" id="manager-profile-username-input" class="mgr-input" readonly>
+                <label for="manager-profile-email">Email Address</label>
+                <input type="email" id="manager-profile-email-input" class="mgr-input" readonly>
+                <label for="manager-profile-phone">Phone Number</label>
+                <input type="tel" id="manager-profile-phone-input" class="mgr-input" readonly>
+                <label for="manager-profile-role">Role</label>
+                <input type="text" id="manager-profile-role-input" class="mgr-input" readonly value="MANAGER">
+            </div>
+            <div class="profile-modal-form">
+            <h4>Change Password</h4>
+
+<label for="manager-profile-current-password">Current Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="manager-profile-current-password"
+           class="mgr-input" autocomplete="current-password">
+    <button type="button" class="profile-password-toggle"
+            id="manager-profile-current-password-toggle"
+            aria-label="Show current password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+
+<label for="manager-profile-new-password">New Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="manager-profile-new-password"
+           class="mgr-input" minlength="6" autocomplete="new-password">
+    <button type="button" class="profile-password-toggle"
+            id="manager-profile-new-password-toggle"
+            aria-label="Show new password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+
+<label for="manager-profile-confirm-password">Confirm New Password</label>
+<div class="profile-password-wrapper">
+    <input type="password" id="manager-profile-confirm-password"
+           class="mgr-input" minlength="6" autocomplete="new-password">
+    <button type="button" class="profile-password-toggle"
+            id="manager-profile-confirm-password-toggle"
+            aria-label="Show confirmation password" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+</div>
+</div>
+<div class="profile-modal-actions">
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-ghost"
+        id="manager-profile-password-change">
+        Change Password
+    </button>
+
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-ghost"
+        id="manager-profile-modal-cancel">
+        Cancel
+    </button>
+
+    <button
+        type="button"
+        class="mgr-btn mgr-btn-primary"
+        id="manager-profile-modal-save">
+        Save Changes
+    </button>
+</div>
+        </div>
+    </dialog>
+
     <!-- MANAGER DASHBOARD JAVASCRIPT -->
     <script src="../../assets/js/manager-shell.js" defer></script>
+    <script src="../../assets/js/profile-modal.js" defer></script>
 </body>
 </html>

@@ -32,10 +32,9 @@
     const modalPhoneEl = document.getElementById(id("profile-phone-input"));
     const modalRoleEl = document.getElementById(id("profile-role-input"));
     // Password change fields
-const currentPasswordEl = document.getElementById(id("profile-current-password"));
-const newPasswordEl = document.getElementById(id("profile-new-password"));
-const confirmPasswordEl = document.getElementById(id("profile-confirm-password"));
-const passwordChangeBtn = document.getElementById(id("profile-password-change"));
+    const currentPasswordEl = document.getElementById(id("profile-current-password"));
+    const newPasswordEl = document.getElementById(id("profile-new-password"));
+    const confirmPasswordEl = document.getElementById(id("profile-confirm-password"));
     const sidebarProfileBtn = document.getElementById(id("nav-profile"));
 
     let currentUser = null;
@@ -112,12 +111,7 @@ setupPasswordToggle("profile-confirm-password", "confirmation password");
     editBtn?.addEventListener("click", openModal);
     modalClose?.addEventListener("click", closeModal);
     modalCancel?.addEventListener("click", closeModal);
-    modalSave?.addEventListener("click", () => {
-        closeModal();
-    });
-
-    // Change account password
-passwordChangeBtn?.addEventListener("click", async () => {
+    modalSave?.addEventListener("click", async () => {
     const currentPassword = currentPasswordEl?.value ?? "";
     const newPassword = newPasswordEl?.value ?? "";
     const confirmPassword = confirmPasswordEl?.value ?? "";
@@ -137,9 +131,8 @@ passwordChangeBtn?.addEventListener("click", async () => {
         return;
     }
 
-    const originalText = passwordChangeBtn.textContent;
-    passwordChangeBtn.disabled = true;
-    passwordChangeBtn.textContent = "Changing...";
+    modalSave.disabled = true;
+    modalSave.textContent = "Changing...";
 
     try {
         const response = await fetch(`${apiBase}/auth/change-password`, {
@@ -167,11 +160,13 @@ passwordChangeBtn?.addEventListener("click", async () => {
         newPasswordEl.value = "";
         confirmPasswordEl.value = "";
 
+        closeModal();
+
     } catch (error) {
         alert(error.message || "Unable to change password.");
     } finally {
-        passwordChangeBtn.disabled = false;
-        passwordChangeBtn.textContent = originalText;
+        modalSave.disabled = false;
+        modalSave.textContent = "Save Changes";
     }
 });
 

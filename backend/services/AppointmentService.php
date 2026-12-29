@@ -230,7 +230,7 @@ public function reject(
     string $reason,
     ?string $userRole
 ): Appointment {
-    if (!in_array($userRole, ['MANAGER', 'Administrator'], true)) {
+    if (!in_array($userRole, ['MANAGER'], true)) {
         throw new \InvalidArgumentException(
             'Only managers can reject appointments'
         );
@@ -435,7 +435,7 @@ if ($workerId !== null) {
     public function cancel(int $id, int $userId, string $userRole, ?string $reason = null): Appointment
     {
 
-        if (!in_array($userRole, ['CUSTOMER', 'MANAGER', 'Administrator'], true)) {
+        if (!in_array($userRole, ['CUSTOMER', 'MANAGER'], true)) {
     throw new \InvalidArgumentException(
         'Only customers and managers can cancel appointments'
     );

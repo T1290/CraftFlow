@@ -42,7 +42,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can view workers', Response::FORBIDDEN);
             return;
         }
@@ -66,7 +66,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can create workers', Response::FORBIDDEN);
             return;
         }
@@ -114,7 +114,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can view worker details', Response::FORBIDDEN);
             return;
         }
@@ -139,7 +139,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can update workers', Response::FORBIDDEN);
             return;
         }
@@ -189,7 +189,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can change worker status', Response::FORBIDDEN);
             return;
         }
@@ -228,7 +228,7 @@ class WorkerController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can delete workers', Response::FORBIDDEN);
             return;
         }

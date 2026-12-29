@@ -48,7 +48,7 @@ public function index(): void
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error(
                 'Only managers can view inactive services',
                 Response::FORBIDDEN
@@ -78,7 +78,7 @@ public function index(): void
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can manage services', Response::FORBIDDEN);
             return;
         }
@@ -123,7 +123,7 @@ public function show($id): void
         !$service->isActive &&
         (
             !$this->isAuthenticated() ||
-            !$this->hasRole(['MANAGER', 'Administrator'])
+            !$this->hasRole(['MANAGER'])
         )
     ) {
         $this->response->error(
@@ -152,7 +152,7 @@ public function show($id): void
         return;
     }
 
-    if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+    if (!$this->hasRole(['MANAGER'])) {
         $this->response->error(
             'Only managers can manage services',
             Response::FORBIDDEN
@@ -225,7 +225,7 @@ public function destroy($id): void
         return;
     }
 
-    if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+    if (!$this->hasRole(['MANAGER'])) {
         $this->response->error(
             'Only managers can manage services',
             Response::FORBIDDEN

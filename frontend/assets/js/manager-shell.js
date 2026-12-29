@@ -147,6 +147,15 @@ function hideStatus() {
     statusBanner?.classList.add("hidden");
 }
 
+function showWorkerStatus(message, type = "success") {
+    const workersStatusBanner = document.getElementById("workers-status-banner");
+    if (!workersStatusBanner) return;
+
+    workersStatusBanner.textContent = message;
+    workersStatusBanner.className = `mgr-banner ${type}`;
+    workersStatusBanner.classList.remove("hidden");
+}
+
 function openNoticeModal(title, message) {
     if (!modal || typeof modal.showModal !== "function") {
         showStatus(message, "error");
@@ -225,7 +234,7 @@ async function verifyManagerSession() {
             throw new Error("User information is unavailable.");
         }
 
-        if (!["MANAGER", "Administrator"].includes(user.role)) {
+        if (!["MANAGER"].includes(user.role)) {
             window.location.replace(DASHBOARD_URL);
             return false;
         }
@@ -427,10 +436,197 @@ async function loadAppointments(status = '', date = '') {
     }
 }
 
+let activeAppointmentDropdown = null;
+
+function closeActiveAppointmentDropdown(restoreFocus = false) {
+    if (!activeAppointmentDropdown) return;
+    const { toggle, menu } = activeAppointmentDropdown;
+    menu.classList.add("hidden");
+    menu.style.top = "";
+    menu.style.left = "";
+    toggle.setAttribute("aria-expanded", "false");
+    activeAppointmentDropdown = null;
+    if (restoreFocus && toggle.isConnected) {
+        toggle.focus();
+    }
+}
+
+function positionAppointmentOptionsMenu(toggle, menu) {
+    const margin = 8;
+    const gap = 4;
+    const rect = toggle.getBoundingClientRect();
+
+    menu.style.visibility = "hidden";
+    menu.classList.remove("hidden");
+    const menuWidth = menu.offsetWidth;
+    const menuHeight = menu.offsetHeight;
+
+    let left = rect.right - menuWidth;
+    if (left < margin) left = margin;
+    if (left + menuWidth > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - menuWidth - margin);
+    }
+
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    let top;
+    if (spaceBelow >= menuHeight + gap || spaceBelow >= spaceAbove) {
+        top = Math.min(rect.bottom + gap, Math.max(margin, window.innerHeight - menuHeight - margin));
+    } else {
+        top = Math.max(margin, rect.top - menuHeight - gap);
+    }
+
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.visibility = "";
+}
+
+function openAppointmentOptionsMenu(dropdown, toggle, menu, focusTarget = null) {
+    if (activeAppointmentDropdown && activeAppointmentDropdown.dropdown !== dropdown) {
+        closeActiveAppointmentDropdown(false);
+    }
+
+    positionAppointmentOptionsMenu(toggle, menu);
+    toggle.setAttribute("aria-expanded", "true");
+    activeAppointmentDropdown = { dropdown, toggle, menu };
+
+    const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+    if (focusTarget === "first" && items.length) {
+        items[0].focus();
+    } else if (focusTarget === "last" && items.length) {
+        items[items.length - 1].focus();
+    }
+}
+
+function createAppointmentOptionsDropdown(apt) {
+    const dropdown = document.createElement("div");
+    dropdown.className = "mgr-options-dropdown";
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "mgr-btn mgr-btn-outline mgr-options-toggle";
+    toggle.textContent = "Options";
+    toggle.setAttribute("aria-haspopup", "menu");
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute(
+        "aria-label",
+        apt.id ? `Options for appointment #${apt.id}` : "Appointment options"
+    );
+
+    const menu = document.createElement("div");
+    menu.className = "mgr-options-menu hidden";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute(
+        "aria-label",
+        apt.id ? `Actions for appointment #${apt.id}` : "Appointment actions"
+    );
+
+    const actions = [
+        { label: "View", handler: () => viewAppointmentDetails(apt.id) },
+        { label: "Reschedule", handler: () => openRescheduleModal(apt.id) },
+        { label: "Assign Worker", handler: () => openAssignWorkerModal(apt.id) },
+    ];
+
+    if (apt.status === 'PENDING') {
+        actions.push({ label: "Reject", handler: () => openRejectModal(apt.id) });
+    }
+
+    const menuItems = actions.map(({ label, handler }) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "mgr-options-item";
+        item.setAttribute("role", "menuitem");
+        item.textContent = label;
+        item.addEventListener("click", () => {
+            closeActiveAppointmentDropdown(false);
+            handler();
+        });
+        menu.appendChild(item);
+        return item;
+    });
+
+    toggle.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (activeAppointmentDropdown && activeAppointmentDropdown.dropdown === dropdown) {
+            closeActiveAppointmentDropdown(false);
+        } else {
+            openAppointmentOptionsMenu(dropdown, toggle, menu);
+        }
+    });
+
+    toggle.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            openAppointmentOptionsMenu(dropdown, toggle, menu, "first");
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            openAppointmentOptionsMenu(dropdown, toggle, menu, "last");
+        } else if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            if (activeAppointmentDropdown && activeAppointmentDropdown.dropdown === dropdown) {
+                closeActiveAppointmentDropdown(false);
+            } else {
+                openAppointmentOptionsMenu(dropdown, toggle, menu, "first");
+            }
+        }
+    });
+
+    menu.addEventListener("keydown", (event) => {
+        const currentIndex = menuItems.indexOf(document.activeElement);
+        if (event.key === "ArrowDown") {
+            event.preventDefault();
+            const nextIndex = (currentIndex + 1) % menuItems.length;
+            menuItems[nextIndex].focus();
+        } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            const prevIndex = (currentIndex - 1 + menuItems.length) % menuItems.length;
+            menuItems[prevIndex].focus();
+        } else if (event.key === "Home") {
+            event.preventDefault();
+            menuItems[0].focus();
+        } else if (event.key === "End") {
+            event.preventDefault();
+            menuItems[menuItems.length - 1].focus();
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            closeActiveAppointmentDropdown(true);
+        } else if (event.key === "Tab") {
+            closeActiveAppointmentDropdown(false);
+        }
+    });
+
+    dropdown.appendChild(toggle);
+    dropdown.appendChild(menu);
+    return dropdown;
+}
+
+document.addEventListener("click", (event) => {
+    if (!activeAppointmentDropdown) return;
+    if (!activeAppointmentDropdown.dropdown.contains(event.target)) {
+        closeActiveAppointmentDropdown(false);
+    }
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && activeAppointmentDropdown) {
+        event.preventDefault();
+        closeActiveAppointmentDropdown(true);
+    }
+});
+
+window.addEventListener("resize", () => {
+    if (activeAppointmentDropdown) closeActiveAppointmentDropdown(false);
+}, { passive: true });
+
+window.addEventListener("scroll", () => {
+    if (activeAppointmentDropdown) closeActiveAppointmentDropdown(false);
+}, { passive: true, capture: true });
+
 function renderAppointmentsTable(appointments) {
     const tbody = document.getElementById("appointments-tbody");
     if (!tbody) return;
 
+    closeActiveAppointmentDropdown(false);
     tbody.replaceChildren();
 
     if (!Array.isArray(appointments) || !appointments.length) {
@@ -474,14 +670,6 @@ function renderAppointmentsTable(appointments) {
         actionsCell.style.flexWrap = 'wrap';
         actionsCell.style.justifyContent = 'center';
 
-        const viewBtn = document.createElement("button");
-        viewBtn.textContent = 'View';
-        viewBtn.className = 'mgr-btn mgr-btn-outline';
-        viewBtn.style.fontSize = '11px';
-        viewBtn.style.padding = '4px 8px';
-        viewBtn.onclick = () => viewAppointmentDetails(apt.id);
-        actionsCell.appendChild(viewBtn);
-
         if (apt.status === 'PENDING') {
             const approveBtn = document.createElement("button");
             approveBtn.textContent = 'Approve';
@@ -490,31 +678,9 @@ function renderAppointmentsTable(appointments) {
             approveBtn.style.padding = '4px 8px';
             approveBtn.onclick = () => openApproveModal(apt.id);
             actionsCell.appendChild(approveBtn);
-
-            const rejectBtn = document.createElement("button");
-            rejectBtn.textContent = 'Reject';
-            rejectBtn.className = 'mgr-btn mgr-btn-outline';
-            rejectBtn.style.fontSize = '11px';
-            rejectBtn.style.padding = '4px 8px';
-            rejectBtn.onclick = () => openRejectModal(apt.id);
-            actionsCell.appendChild(rejectBtn);
         }
 
-        const rescheduleBtn = document.createElement("button");
-        rescheduleBtn.textContent = 'Reschedule';
-        rescheduleBtn.className = 'mgr-btn mgr-btn-outline';
-        rescheduleBtn.style.fontSize = '11px';
-        rescheduleBtn.style.padding = '4px 8px';
-        rescheduleBtn.onclick = () => openRescheduleModal(apt.id);
-        actionsCell.appendChild(rescheduleBtn);
-
-        const assignBtn = document.createElement("button");
-        assignBtn.textContent = 'Assign Worker';
-        assignBtn.className = 'mgr-btn mgr-btn-outline';
-        assignBtn.style.fontSize = '11px';
-        assignBtn.style.padding = '4px 8px';
-        assignBtn.onclick = () => openAssignWorkerModal(apt.id);
-        actionsCell.appendChild(assignBtn);
+        actionsCell.appendChild(createAppointmentOptionsDropdown(apt));
 
         row.appendChild(actionsCell);
         tbody.appendChild(row);
@@ -668,12 +834,17 @@ function openWorkerModal(workerId) {
             document.getElementById("worker-modal-password").value = "";
             document.getElementById("worker-modal-password").required = false;
             document.getElementById("worker-modal-password").placeholder = "Leave blank to keep current password";
+            document.getElementById("worker-modal-password").style.display = "none";
+            const pwLabel = document.querySelector('label[for="worker-modal-password"]');
+            if (pwLabel) pwLabel.style.display = "none";
         }
     } else {
         modalTitle.textContent = "Add Worker";
         modalSave.textContent = "Save Worker";
         // Show password field for add (required)
         document.getElementById("worker-modal-password").required = true;
+        document.getElementById("worker-modal-password").style.display = "block";
+        document.querySelector('label[for="worker-modal-password"]').style.display = "block";
     }
 
     if (!modal.open) modal.showModal();
@@ -688,12 +859,12 @@ async function executeCreateWorker() {
     const status = document.getElementById("worker-modal-status").value;
 
     if (!fullName || !username || !password) {
-        showStatus("Full name, username, and password are required.", "error");
+        showWorkerStatus("Full name, username, and password are required.", "error");
         return;
     }
 
     if (password.length < 6) {
-        showStatus("Password must be at least 6 characters.", "error");
+        showWorkerStatus("Password must be at least 6 characters.", "error");
         return;
     }
 
@@ -713,11 +884,11 @@ async function executeCreateWorker() {
                 account_status: status,
             }),
         });
-        showStatus("Worker created successfully.", "success");
+        showWorkerStatus("Worker created successfully.", "success");
         closeWorkerModal();
         await loadWorkers();
     } catch (error) {
-        showStatus(error.message || "Failed to create worker.", "error");
+        showWorkerStatus(error.message || "Failed to create worker.", "error");
     } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Save Worker";
@@ -734,7 +905,7 @@ async function executeUpdateWorker() {
     const status = document.getElementById("worker-modal-status").value;
 
     if (!fullName || !username) {
-        showStatus("Full name and username are required.", "error");
+        showWorkerStatus("Full name and username are required.", "error");
         return;
     }
 
@@ -753,11 +924,11 @@ async function executeUpdateWorker() {
                 account_status: status,
             }),
         });
-        showStatus("Worker updated successfully.", "success");
+        showWorkerStatus("Worker updated successfully.", "success");
         closeWorkerModal();
         await loadWorkers();
     } catch (error) {
-        showStatus(error.message || "Failed to update worker.", "error");
+        showWorkerStatus(error.message || "Failed to update worker.", "error");
     } finally {
         saveBtn.disabled = false;
         saveBtn.textContent = "Save Worker";
@@ -777,10 +948,10 @@ async function toggleWorkerStatus(workerId, currentStatus) {
             method: "PUT",
             body: JSON.stringify({ account_status: newStatus }),
         });
-        showStatus(`Worker ${newStatus === 'ACTIVE' ? 'activated' : 'deactivated'} successfully.`, "success");
+        showWorkerStatus(`Worker ${newStatus === 'ACTIVE' ? 'activated' : 'deactivated'} successfully.`, "success");
         await loadWorkers();
     } catch (error) {
-        showStatus(error.message || `Failed to ${actionLabel} worker.`, "error");
+        showWorkerStatus(error.message || `Failed to ${actionLabel} worker.`, "error");
     }
 }
 
@@ -853,14 +1024,53 @@ function openAssignWorkerModal(appointmentId) {
         'Assign', executeAssignWorker);
 }
 
-function openActionModal(title, contentHtml, confirmText, confirmHandler) {
+function buildDetailTable(rows) {
+    const table = document.createElement('table');
+    table.style.width = '100%';
+    table.style.borderCollapse = 'collapse';
+    table.style.marginTop = '8px';
+
+    const tbody = document.createElement('tbody');
+    rows.forEach(([label, value, valueFontWeight]) => {
+        const tr = document.createElement('tr');
+
+        const labelTd = document.createElement('td');
+        labelTd.style.padding = '4px';
+        labelTd.style.borderBottom = '1px solid var(--border)';
+        labelTd.style.fontWeight = '600';
+        labelTd.textContent = String(label);
+
+        const valueTd = document.createElement('td');
+        valueTd.style.padding = '4px';
+        valueTd.style.borderBottom = '1px solid var(--border)';
+        if (valueFontWeight) {
+            valueTd.style.fontWeight = valueFontWeight;
+        }
+        valueTd.textContent = value !== null && value !== undefined && String(value) !== ''
+            ? String(value)
+            : '--';
+
+        tr.appendChild(labelTd);
+        tr.appendChild(valueTd);
+        tbody.appendChild(tr);
+    });
+
+    table.appendChild(tbody);
+    return table;
+}
+
+function openActionModal(title, content, confirmText, confirmHandler) {
     if (!modal || !modalTitle || !modalBody) return;
 
     modalTitle.textContent = title;
     modalBody.replaceChildren();
 
     const container = document.createElement('div');
-    container.innerHTML = contentHtml;
+    if (content instanceof Node) {
+        container.appendChild(content);
+    } else {
+        container.innerHTML = content;
+    }
     modalBody.appendChild(container);
 
     modalCancel.textContent = 'Cancel';
@@ -980,23 +1190,21 @@ function viewAppointmentDetails(appointmentId) {
         return;
     }
 
-    const detailsHtml = `
-        <table style="width:100%; border-collapse: collapse; margin-top: 8px;">
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">ID</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.id}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Customer</td><td style="padding:4px; border-bottom:1px solid var(--border);">Customer #${apt.customer_id}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Service</td><td style="padding:4px; border-bottom:1px solid var(--border);">${servicesMap[apt.service_id] || `Service #${apt.service_id}`}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Date</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.appointment_date || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Start Time</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.start_time || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">End Time</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.end_time || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Purpose</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.purpose || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Description</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.description || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Status</td><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">${apt.status || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Assigned Worker</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.assigned_user_id ? `Worker #${apt.assigned_user_id}` : '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Creation Source</td><td style="padding:4px; border-bottom:1px solid var(--border);">${apt.creation_source || '--'}</td></tr>
-        </table>
-    `;
+    const table = buildDetailTable([
+        ['ID', apt.id],
+        ['Customer', `Customer #${apt.customer_id}`],
+        ['Service', servicesMap[apt.service_id] || `Service #${apt.service_id}`],
+        ['Date', apt.appointment_date],
+        ['Start Time', apt.start_time],
+        ['End Time', apt.end_time],
+        ['Purpose', apt.purpose],
+        ['Description', apt.description],
+        ['Status', apt.status, '600'],
+        ['Assigned Worker', apt.assigned_user_id ? `Worker #${apt.assigned_user_id}` : '--'],
+        ['Creation Source', apt.creation_source],
+    ]);
 
-    openActionModal('Appointment Details', detailsHtml, 'Close', () => {});
+    openActionModal('Appointment Details', table, 'Close', () => {});
 }
 
 async function loadAppointmentsWithFilters() {
@@ -1179,6 +1387,7 @@ const orderDetailsModal = document.getElementById("order-details-modal");
 const orderModalClose = document.getElementById("order-modal-close");
 const orderPricingModal = document.getElementById("order-pricing-modal");
 const orderPricingClose = document.getElementById("order-pricing-modal-close");
+const orderPricingCancel = document.getElementById("order-pricing-modal-cancel");
 const orderPricingSave = document.getElementById("order-modal-save-pricing");
 
 ordersSearchInput?.addEventListener("input", () => {
@@ -1206,6 +1415,10 @@ orderPricingModal?.addEventListener("click", (event) => {
 });
 
 orderPricingClose?.addEventListener("click", () => {
+    closeOrderPricingModal();
+});
+
+orderPricingCancel?.addEventListener("click", () => {
     closeOrderPricingModal();
 });
 
@@ -1332,27 +1545,27 @@ function openOrderDetailsModal(orderId) {
         ? parseFloat(order.remaining_balance).toFixed(2)
         : 'N/A';
 
-    modalContent.innerHTML = `
-        <table style="width:100%; border-collapse: collapse; margin-top: 8px;">
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Order ID</td><td style="padding:4px; border-bottom:1px solid var(--border);">#${order.order_id}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Customer</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.customer_name || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Product</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.product_name || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Quantity</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.quantity || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Order Date</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.order_date || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Due Date</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.expected_delivery_date || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Agreed Price</td><td style="padding:4px; border-bottom:1px solid var(--border);">${agreedPrice}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Total Paid</td><td style="padding:4px; border-bottom:1px solid var(--border);">${totalPaid}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Remaining Balance</td><td style="padding:4px; border-bottom:1px solid var(--border);">${remainingBalance}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Status</td><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">${order.order_status || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Delivery Status</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.delivery_status || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Purpose</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.order_description || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Design Details</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.design_details || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Dimensions</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.dimensions || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Material Requirements</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.material_requirements || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Color</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.color || '--'}</td></tr>
-            <tr><td style="padding:4px; border-bottom:1px solid var(--border); font-weight:600;">Special Requests</td><td style="padding:4px; border-bottom:1px solid var(--border);">${order.special_requests || '--'}</td></tr>
-        </table>
-    `;
+    const table = buildDetailTable([
+        ['Order ID', `#${order.order_id}`],
+        ['Customer', order.customer_name],
+        ['Product', order.product_name],
+        ['Quantity', order.quantity],
+        ['Order Date', order.order_date],
+        ['Due Date', order.expected_delivery_date],
+        ['Agreed Price', agreedPrice],
+        ['Total Paid', totalPaid],
+        ['Remaining Balance', remainingBalance],
+        ['Status', order.order_status, '600'],
+        ['Delivery Status', order.delivery_status],
+        ['Purpose', order.order_description],
+        ['Design Details', order.design_details],
+        ['Dimensions', order.dimensions],
+        ['Material Requirements', order.material_requirements],
+        ['Color', order.color],
+        ['Special Requests', order.special_requests],
+    ]);
+
+    modalContent.replaceChildren(table);
 
     if (!modal.open) modal.showModal();
 }
@@ -1386,7 +1599,7 @@ async function openOrderPricingModal(orderId) {
 
     currentOrderId = orderId;
     const modal = document.getElementById("order-pricing-modal");
-    const modalTitle = document.getElementById("order-modal-title");
+    const modalTitle = document.getElementById("order-pricing-modal-title");
     const agreedPriceInput = document.getElementById("order-modal-agreed-price");
     const orderStatusSelect = document.getElementById("order-modal-status");
 

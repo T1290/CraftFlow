@@ -71,7 +71,7 @@ class DashboardController extends Controller
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Manager dashboard only', Response::FORBIDDEN);
             return;
         }

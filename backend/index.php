@@ -32,6 +32,9 @@ $router->add('POST', '/api/auth/register', 'AuthController@register');
 $router->add('POST', '/api/auth/logout', 'AuthController@logout');
 $router->add('GET', '/api/auth/me', 'AuthController@me');
 $router->add('POST', '/api/auth/change-password', 'AuthController@changePassword');
+$router->add('POST', '/api/auth/forgot-password', 'AuthController@forgotPassword');
+$router->add('POST', '/api/auth/reset-password/validate', 'AuthController@validateResetToken');
+$router->add('POST', '/api/auth/reset-password', 'AuthController@resetPassword');
 
 // ============================================================================
 // Service Routes (Appointment Management)

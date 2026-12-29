@@ -57,7 +57,7 @@ public function __construct(
         } // MANAGER and ADMIN can see all (or filtered by query params)
 
         // Allow explicit filters for manager/admin
-        if ($this->hasRole(['MANAGER', 'Administrator'])) {
+        if ($this->hasRole(['MANAGER'])) {
             if ($this->request->hasInput('customer_id')) {
                 $customerId = (int) $this->input('customer_id');
             }
@@ -104,7 +104,7 @@ public function __construct(
         }
 
         // Managers can create for any customer
-        if (!in_array($userRole, ['CUSTOMER', 'MANAGER', 'Administrator'], true)) {
+        if (!in_array($userRole, ['CUSTOMER', 'MANAGER'], true)) {
             $this->response->error('Insufficient permissions', Response::FORBIDDEN);
             return;
         }
@@ -194,7 +194,7 @@ public function __construct(
         $userId = $this->getUserId();
 
         // Only manager can update non-status fields
-        if (!in_array($userRole, ['MANAGER', 'Administrator'], true)) {
+        if (!in_array($userRole, ['MANAGER'], true)) {
             $this->response->error('Insufficient permissions', Response::FORBIDDEN);
             return;
         }
@@ -237,7 +237,7 @@ public function __construct(
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can approve appointments', Response::FORBIDDEN);
             return;
         }
@@ -264,7 +264,7 @@ public function __construct(
             return;
         }
 
-       if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+       if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can reject appointments', Response::FORBIDDEN);
             return;
         }
@@ -321,7 +321,7 @@ public function __construct(
                     ],
                     customerId: $userId
                 );
-            } elseif (in_array($userRole, ['MANAGER', 'Administrator'], true)) {
+            } elseif (in_array($userRole, ['MANAGER'], true)) {
                 $appointment = $this->service->reschedule(
                     (int) $id,
                     [
@@ -354,7 +354,7 @@ public function __construct(
             $this->response->error('Authentication required', Response::UNAUTHORIZED);
             return;
         }
-                if (!$this->hasRole(['CUSTOMER', 'MANAGER', 'Administrator'])) {
+                if (!$this->hasRole(['CUSTOMER', 'MANAGER'])) {
             $this->response->error(
                 'Only customers and managers can cancel appointments',
                 Response::FORBIDDEN
@@ -388,7 +388,7 @@ public function __construct(
         $userRole = $this->getUserRole();
         $userId = $this->getUserId();
 
-        if (!in_array($userRole, ['MANAGER', 'WORKER', 'Administrator'], true)) {
+        if (!in_array($userRole, ['MANAGER', 'WORKER'], true)) {
             $this->response->error('Insufficient permissions', Response::FORBIDDEN);
             return;
         }
@@ -413,7 +413,7 @@ public function __construct(
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can record no-shows', Response::FORBIDDEN);
             return;
         }
@@ -438,7 +438,7 @@ public function __construct(
             return;
         }
 
-        if (!$this->hasRole(['MANAGER', 'Administrator'])) {
+        if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can assign workers', Response::FORBIDDEN);
             return;
         }

@@ -63,6 +63,34 @@ class UserRepository
         return User::fromArray($row);
     }
 
+    /**
+     * Return email-verification eligibility fields for a user by email without exposing password_hash.
+     *
+     * @return array{user_id: int, full_name: string, email: string, account_status: string, email_verified: int}|null
+     */
+    public function findEligibilityByEmail(string $email): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT user_id, full_name, email, account_status, email_verified
+             FROM users
+             WHERE email = ?
+             LIMIT 1',
+            [$email]
+        );
+
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'user_id' => (int) $row['user_id'],
+            'full_name' => (string) $row['full_name'],
+            'email' => (string) $row['email'],
+            'account_status' => (string) $row['account_status'],
+            'email_verified' => (int) $row['email_verified'],
+        ];
+    }
+
     public function findAll(?string $role = null, ?string $status = null): array
     {
         $sql = "SELECT * FROM users WHERE 1=1";

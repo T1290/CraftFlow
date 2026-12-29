@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WORKSHOP | Manager Dashboard</title>
    <link rel="stylesheet" href="../../assets/css/manager.css?v=20261230">
+</head>
 <body>
     <div class="mgr-shell" data-role="manager" data-api-base="../../../backend/index.php/api">
 
@@ -263,6 +264,13 @@
                             <p>View workshop workers and monitor their assigned tasks and performance.</p>
                         </div>
                     </div>
+
+                    <div
+                        class="mgr-banner hidden"
+                        id="workers-status-banner"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
 
                     <div class="mgr-toolbar">
                         <input
@@ -685,15 +693,15 @@
             <button class="profile-modal-close" id="manager-profile-modal-close">×</button>
             <h3>Account Details</h3>
             <div class="profile-modal-form">
-                <label for="manager-profile-name">Full Name</label>
+                <label for="manager-profile-name-input">Full Name</label>
                 <input type="text" id="manager-profile-name-input" class="mgr-input" readonly>
-                <label for="manager-profile-username">Username</label>
+                <label for="manager-profile-username-input">Username</label>
                 <input type="text" id="manager-profile-username-input" class="mgr-input" readonly>
-                <label for="manager-profile-email">Email Address</label>
+                <label for="manager-profile-email-input">Email Address</label>
                 <input type="email" id="manager-profile-email-input" class="mgr-input" readonly>
-                <label for="manager-profile-phone">Phone Number</label>
+                <label for="manager-profile-phone-input">Phone Number</label>
                 <input type="tel" id="manager-profile-phone-input" class="mgr-input" readonly>
-                <label for="manager-profile-role">Role</label>
+                <label for="manager-profile-role-input">Role</label>
                 <input type="text" id="manager-profile-role-input" class="mgr-input" readonly value="MANAGER">
             </div>
             <div class="profile-modal-form">
@@ -745,13 +753,6 @@
 </div>
 </div>
 <div class="profile-modal-actions">
-    <button
-        type="button"
-        class="mgr-btn mgr-btn-ghost"
-        id="manager-profile-password-change">
-        Change Password
-    </button>
-
     <button
         type="button"
         class="mgr-btn mgr-btn-ghost"
@@ -812,7 +813,7 @@
     <dialog class="profile-modal" id="order-pricing-modal">
         <div class="profile-modal-content">
             <button class="profile-modal-close" id="order-pricing-modal-close">×</button>
-            <h3 id="order-modal-title">Order #<span id="order-pricing-order-id"></span> - Price &amp; Status</h3>
+            <h3 id="order-pricing-modal-title">Order #<span id="order-pricing-order-id"></span> - Price &amp; Status</h3>
             <div class="profile-modal-form">
                 <label for="order-modal-agreed-price">Agreed Price</label>
                 <input type="text" id="order-modal-agreed-price" class="mgr-input" placeholder="0.00">
@@ -826,7 +827,7 @@
                 </select>
             </div>
             <div class="profile-modal-actions">
-                <button type="button" class="mgr-btn mgr-btn-ghost" id="order-pricing-modal-close">Cancel</button>
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="order-pricing-modal-cancel">Cancel</button>
                 <button type="button" class="mgr-btn mgr-btn-primary" id="order-modal-save-pricing">Save</button>
             </div>
         </div>

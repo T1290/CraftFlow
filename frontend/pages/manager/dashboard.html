@@ -269,9 +269,12 @@
                             type="search"
                             class="mgr-input"
                             id="workers-search"
-                            placeholder="Search by worker name, skill, or status..."
+                            placeholder="Search by name, username, email, or phone..."
                             aria-label="Search workers"
                         >
+                        <button type="button" class="mgr-btn mgr-btn-primary" id="worker-add-btn">
+                            Add Worker
+                        </button>
                     </div>
 
                     <div class="mgr-card mgr-table-wrap">
@@ -763,6 +766,69 @@
         Save Changes
     </button>
 </div>
+        </div>
+    </dialog>
+
+    <!-- Worker Modal -->
+    <dialog class="profile-modal" id="worker-modal">
+        <div class="profile-modal-content">
+            <button class="profile-modal-close" id="worker-modal-close">×</button>
+            <h3 id="worker-modal-title">Add Worker</h3>
+            <div class="profile-modal-form">
+                <input type="hidden" id="worker-modal-id">
+                <label for="worker-modal-full-name">Full Name</label>
+                <input type="text" id="worker-modal-full-name" class="mgr-input" required>
+                <label for="worker-modal-username">Username</label>
+                <input type="text" id="worker-modal-username" class="mgr-input" required>
+                <label for="worker-modal-email">Email Address</label>
+                <input type="email" id="worker-modal-email" class="mgr-input">
+                <label for="worker-modal-phone">Phone Number</label>
+                <input type="tel" id="worker-modal-phone" class="mgr-input">
+                <label for="worker-modal-password">Password</label>
+                <input type="password" id="worker-modal-password" class="mgr-input" required minlength="6">
+                <label for="worker-modal-status">Account Status</label>
+                <select id="worker-modal-status" class="mgr-input">
+                    <option value="ACTIVE">Active</option>
+                    <option value="INACTIVE">Inactive</option>
+                </select>
+            </div>
+            <div class="profile-modal-actions">
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="worker-modal-cancel">Cancel</button>
+                <button type="button" class="mgr-btn mgr-btn-primary" id="worker-modal-save">Save Worker</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Order Details Modal -->
+    <dialog class="profile-modal" id="order-details-modal">
+        <div class="profile-modal-content">
+            <button class="profile-modal-close" id="order-modal-close">×</button>
+            <h3 id="order-modal-title">Order #<span id="order-modal-order-id"></span></h3>
+            <div id="order-modal-content"></div>
+        </div>
+    </dialog>
+
+    <!-- Order Pricing Modal -->
+    <dialog class="profile-modal" id="order-pricing-modal">
+        <div class="profile-modal-content">
+            <button class="profile-modal-close" id="order-pricing-modal-close">×</button>
+            <h3 id="order-modal-title">Order #<span id="order-pricing-order-id"></span> - Price &amp; Status</h3>
+            <div class="profile-modal-form">
+                <label for="order-modal-agreed-price">Agreed Price</label>
+                <input type="text" id="order-modal-agreed-price" class="mgr-input" placeholder="0.00">
+                <label for="order-modal-status">Order Status</label>
+                <select id="order-modal-status" class="mgr-input">
+                    <option value="pending">Pending</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="in_progress">In Production</option>
+                    <option value="completed">Completed</option>
+                    <option value="cancelled">Cancelled</option>
+                </select>
+            </div>
+            <div class="profile-modal-actions">
+                <button type="button" class="mgr-btn mgr-btn-ghost" id="order-pricing-modal-close">Cancel</button>
+                <button type="button" class="mgr-btn mgr-btn-primary" id="order-modal-save-pricing">Save</button>
+            </div>
         </div>
     </dialog>
 

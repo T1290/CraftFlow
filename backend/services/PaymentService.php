@@ -354,12 +354,6 @@ if ($submission['status'] !== 'PENDING') {
         int $managerId,
         string $reviewNotes
     ): bool {
-        if ($submission['status'] !== 'PENDING') {
-            throw new InvalidArgumentException(
-                'This payment submission has already been reviewed'
-            );
-        }
-
         $reviewNotes = trim($reviewNotes);
 
         if ($reviewNotes === '') {

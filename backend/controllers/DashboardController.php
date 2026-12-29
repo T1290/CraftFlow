@@ -90,6 +90,29 @@ class DashboardController extends Controller
                 $stats[strtolower($status)] = (int) ($row['cnt'] ?? 0);
             }
 
+            // Order counts by status
+            $orderStats = [];
+            $orderStatuses = ['pending', 'in_progress', 'completed'];
+            foreach ($orderStatuses as $status) {
+                $row = $conn->fetchAssociative(
+                    'SELECT COUNT(*) as cnt FROM orders WHERE order_status = ?',
+                    [$status]
+                );
+                $orderStats[$status] = (int) ($row['cnt'] ?? 0);
+            }
+            $orderStats['total'] = (int) $conn->fetchOne('SELECT COUNT(*) FROM orders');
+
+            // User counts by role
+            $userStats = [];
+            $userStats['customers'] = (int) $conn->fetchOne(
+                'SELECT COUNT(*) FROM users WHERE role = ?',
+                ['CUSTOMER']
+            );
+            $userStats['workers'] = (int) $conn->fetchOne(
+                'SELECT COUNT(*) FROM users WHERE role = ? AND account_status = ?',
+                ['WORKER', 'ACTIVE']
+            );
+
             // Today's appointments
             $today = $conn->fetchAllAssociative(
                 'SELECT a.*, u.full_name as customer_name, s.service_name
@@ -118,6 +141,8 @@ class DashboardController extends Controller
 
             $this->response->success([
                 'appointment_stats' => $stats,
+                'order_stats' => $orderStats,
+                'user_stats' => $userStats,
                 'today_appointments' => array_map(fn($a) => $a, $today),
                 'pending_requests' => array_map(fn($a) => $a, $pending),
                 'low_stock_alerts' => array_map(fn($m) => $m, $lowStock),

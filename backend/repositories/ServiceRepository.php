@@ -25,7 +25,7 @@ class ServiceRepository
             [$service->name, $service->description, $service->durationMinutes, $service->isActive ? 1 : 0]
         );
 
-        return (int) $this->db->lastInsertId('services');
+        return (int) $this->db->lastInsertId('services_service_id_seq');
     }
 
     public function findById(int $id): ?Service

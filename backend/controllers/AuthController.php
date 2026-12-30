@@ -10,9 +10,9 @@ use App\Core\Database;
 use Doctrine\DBAL\Exception as DBALException;
 
 use App\Repositories\UserRepository;
+use App\Services\DatabaseRateLimiter;
 use App\Services\EmailVerificationService;
 use App\Services\PasswordResetService;
-use App\Services\RateLimiter;
 /**
  * Auth Controller
  *
@@ -263,7 +263,7 @@ if ($password !== $confirmPassword) {
                 ]
             );
 
-            $userId = (int) $conn->lastInsertId();
+            $userId = (int) $conn->lastInsertId('users_user_id_seq');
 
             // Send a real email-verification link when an email was provided.
             // Best-effort: registration still succeeds if SMTP is unavailable,
@@ -567,9 +567,9 @@ if ($password !== $confirmPassword) {
      * Shared file-based rate limiter (same implementation used by
      * PasswordResetService). Fails open if storage is unavailable.
      */
-    private function rateLimiter(): RateLimiter
+    private function rateLimiter(): DatabaseRateLimiter
     {
-        return new RateLimiter();
+        return new DatabaseRateLimiter(Database::getConnection());
     }
 
     /**

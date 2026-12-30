@@ -33,7 +33,7 @@ class UserRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('users');
+        return (int) $this->db->lastInsertId('users_user_id_seq');
     }
 
     public function findById(int $id): ?User
@@ -138,11 +138,15 @@ class UserRepository
     public function storeEmailVerificationToken(int $userId, string $tokenHash, int $ttlHours = 24): bool
     {
         $ttl = max(1, (int) $ttlHours);
+        $isPg = str_contains(get_class($this->db->getDatabasePlatform()), 'PostgreSQL');
+        $expr = $isPg
+            ? "NOW() + ({$ttl} * INTERVAL '1 hour')"
+            : "DATE_ADD(NOW(), INTERVAL {$ttl} HOUR)";
 
         return $this->db->executeStatement(
             "UPDATE users
              SET email_verification_token_hash = ?,
-                 email_verification_expires = DATE_ADD(NOW(), INTERVAL {$ttl} HOUR)
+                 email_verification_expires = {$expr}
              WHERE user_id = ?",
             [$tokenHash, $userId]
         ) > 0;

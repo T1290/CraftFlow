@@ -36,7 +36,7 @@ class EmailVerificationService
     private UserRepository $userRepo;
     private MailTransportInterface $mailer;
     private AuditLogService $auditLog;
-    private RateLimiter $rateLimiter;
+    private RateLimiterInterface $rateLimiter;
     private string $appUrl;
 
     public function __construct(
@@ -44,14 +44,14 @@ class EmailVerificationService
         ?UserRepository $userRepo = null,
         ?MailTransportInterface $mailer = null,
         ?AuditLogService $auditLog = null,
-        ?RateLimiter $rateLimiter = null,
+        $rateLimiter = null,
         ?string $appUrl = null
     ) {
         $this->db = $db ?? Database::getConnection();
         $this->userRepo = $userRepo ?? new UserRepository();
         $this->mailer = $mailer ?? new MailService();
         $this->auditLog = $auditLog ?? new AuditLogService();
-        $this->rateLimiter = $rateLimiter ?? new RateLimiter();
+        $this->rateLimiter = $rateLimiter ?? new DatabaseRateLimiter($this->db);
         $this->appUrl = $appUrl ?? (string) ($_ENV['APP_URL'] ?? 'http://localhost/CraftFlow');
     }
 

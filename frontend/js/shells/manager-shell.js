@@ -11,6 +11,8 @@ import {
   statusBadge, statusLabel, todayLocalISO,
 } from '../core/utils.js';
 import { openModal, confirmAction, toast } from '../ui/overlays.js';
+import { clearFormErrors, showFormError, showFormMessage, withButtonLoading } from '../ui/form-feedback.js';
+import { purposeSuggestionsForService } from '../core/service-purposes.js';
 
 const SECTIONS = {
   overview: { title: 'Overview', subtitle: 'Live workshop operations and summaries' },
@@ -534,6 +536,189 @@ function showAppointmentDetails(a) {
     footer: `<button type="button" class="btn btn-secondary" data-close>Close</button>` });
 }
 
+async function openCreateAppointmentModal() {
+  if (!customers.length) await loadCustomers();
+  if (!services.length) await loadServices();
+  if (!workers.length) await loadWorkers();
+
+  const activeCustomers = customers.filter((c) => c.account_status === 'ACTIVE');
+  const activeServices = services.filter((s) => Number(s.is_active) === 1 || s.is_active === true);
+  const activeWorkers = workers.filter((w) => w.account_status === 'ACTIVE');
+
+  const body = document.createElement('form');
+  body.noValidate = true;
+  body.innerHTML = `
+    <div class="form-row">
+      <div class="field">
+        <label for="ma-customer">Customer *</label>
+        <select class="input" id="ma-customer" required>
+          <option value="">Select a customer…</option>
+          ${activeCustomers.map((c) => `<option value="${c.user_id}">${escapeHtml(c.full_name || c.username)}${c.phone_number ? ` (${escapeHtml(c.phone_number)})` : ''}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field">
+        <label for="ma-service">Service *</label>
+        <select class="input" id="ma-service" required>
+          <option value="">Select a service…</option>
+          ${activeServices.map((s) => `<option value="${s.id}" data-duration="${s.duration_minutes ?? 60}">${escapeHtml(s.service_name || s.name)} — ${s.duration_minutes ?? 60} min</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="ma-date">Appointment Date *</label>
+        <input class="input" type="date" id="ma-date" min="${todayLocalISO()}" value="${todayLocalISO()}" required />
+      </div>
+      <div class="field">
+        <label for="ma-worker">Assign Worker (optional)</label>
+        <select class="input" id="ma-worker">
+          <option value="">Unassigned (workshop slot)</option>
+          ${activeWorkers.map((w) => `<option value="${w.user_id}">${escapeHtml(w.full_name || w.username)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="field">
+        <label for="ma-start">Start Time *</label>
+        <input class="input" type="time" id="ma-start" required />
+      </div>
+      <div class="field">
+        <label for="ma-end">End Time *</label>
+        <input class="input" type="time" id="ma-end" readonly />
+        <p class="small faint" style="margin:4px 0 0;">Automatically calculated from the selected service duration.</p>
+      </div>
+    </div>
+    <div class="field">
+      <label for="ma-purpose">Purpose *</label>
+      <input class="input" type="text" id="ma-purpose" maxlength="200" placeholder="Briefly explain what the customer needs (e.g. Walk-in wardrobe consultation)" required /><select class="input" id="ma-purpose-suggestions"><option value="">Purpose suggestions…</option></select>
+      <p class="small faint" style="margin:4px 0 0;">Select a suggestion or type your own.</p>
+    </div>
+    <div class="field">
+      <label for="ma-desc">Description / Notes</label>
+      <textarea class="input" id="ma-desc" rows="2" maxlength="2000" placeholder="Add any additional details or manager notes"></textarea>
+    </div>
+    <div class="form-message" role="alert" aria-live="polite"></div>`;
+
+  const footer = document.createElement('div');
+  footer.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;';
+  const checkBtn = el('button', 'btn btn-secondary', 'Check Availability');
+  checkBtn.type = 'button';
+  const rightBtns = document.createElement('div');
+  rightBtns.style.cssText = 'display:flex;gap:10px;';
+  rightBtns.innerHTML = '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Create Appointment</button>';
+  footer.append(checkBtn, rightBtns);
+
+  const { close } = openModal({ title: 'Create Appointment', sub: 'Schedule a walk-in or phone appointment for a customer', wide: true, body, footer });
+
+  const custEl = body.querySelector('#ma-customer');
+  const svcEl = body.querySelector('#ma-service');
+  const dateEl = body.querySelector('#ma-date');
+  const startEl = body.querySelector('#ma-start');
+  const endEl = body.querySelector('#ma-end');
+  const workerEl = body.querySelector('#ma-worker');
+  const purposeEl = body.querySelector('#ma-purpose');
+  const purposeSuggestionsEl = body.querySelector('#ma-purpose-suggestions');
+  const descEl = body.querySelector('#ma-desc');
+  const submitBtn = footer.querySelector('button[type="submit"]');
+
+  function recalcEnd() {
+    const opt = svcEl.selectedOptions[0];
+    const dur = Number(opt?.dataset?.duration || 0);
+    if (!dur || !startEl.value) { endEl.value = ''; return; }
+    const [h, m] = startEl.value.split(':').map(Number);
+    const total = h * 60 + m + dur;
+    const eh = Math.floor(total / 60);
+    const em = total % 60;
+    if (eh >= 24) {
+      endEl.value = '';
+      showFormError(body, 'Appointment cannot extend beyond midnight.', startEl);
+      return;
+    }
+    endEl.value = `${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')}`;
+  }
+  function renderManagerPurposeSuggestions() {
+    if (!purposeSuggestionsEl) return;
+    purposeSuggestionsEl.replaceChildren();
+    purposeSuggestionsEl.appendChild(new Option('Purpose suggestions…', ''));
+    for (const suggestion of purposeSuggestionsForService(svcEl.selectedOptions[0]?.text || svcEl.value)) {
+      purposeSuggestionsEl.appendChild(new Option(suggestion, suggestion));
+    }
+    // Do not clear purposeEl.value: keep whatever the user has already typed.
+  }
+
+  svcEl.addEventListener('change', recalcEnd);
+  svcEl.addEventListener('change', renderManagerPurposeSuggestions);
+  startEl.addEventListener('change', recalcEnd);
+  purposeSuggestionsEl.addEventListener('change', () => {
+    if (purposeSuggestionsEl.value) {
+      purposeEl.value = purposeSuggestionsEl.value;
+    }
+  });
+  renderManagerPurposeSuggestions();
+
+  function validateInputs() {
+    clearFormErrors(body);
+    if (!custEl.value) { showFormError(body, 'Please select a customer.', custEl); return false; }
+    if (!svcEl.value) { showFormError(body, 'Please select a service.', svcEl); return false; }
+    if (!dateEl.value) { showFormError(body, 'Please select an appointment date.', dateEl); return false; }
+    if (dateEl.value < todayLocalISO()) { showFormError(body, 'Appointment date cannot be in the past.', dateEl); return false; }
+    if (!startEl.value) { showFormError(body, 'Please select a start time.', startEl); return false; }
+    if (!endEl.value || endEl.value <= startEl.value) { showFormError(body, 'End time must be later than start time.', startEl); return false; }
+    if (!purposeEl.value.trim()) { showFormError(body, 'Please enter the appointment purpose.', purposeEl); return false; }
+    return true;
+  }
+
+  checkBtn.addEventListener('click', async () => {
+    if (!validateInputs()) return;
+    await withButtonLoading(checkBtn, 'Checking…', async () => {
+      try {
+        const params = {
+          appointment_date: dateEl.value,
+          start_time: `${startEl.value}:00`,
+          end_time: `${endEl.value}:00`,
+        };
+        if (workerEl.value) params.worker_id = workerEl.value;
+        const res = await apiRequest(VERIFIED_ENDPOINTS.appointments.availability, { params });
+        const data = res.data || {};
+        showFormMessage(
+          body,
+          data.available ? 'This time slot is available.' : (data.reason || 'This time slot is no longer available.'),
+          data.available ? 'success' : 'error'
+        );
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to check availability.');
+      }
+    });
+  });
+
+  body.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!validateInputs()) return;
+    await withButtonLoading(submitBtn, 'Creating…', async () => {
+      try {
+        const payload = {
+          customer_id: Number(custEl.value),
+          service_id: Number(svcEl.value),
+          appointment_date: dateEl.value,
+          start_time: `${startEl.value}:00`,
+          end_time: `${endEl.value}:00`,
+          purpose: purposeEl.value.trim(),
+          description: descEl.value.trim() || null,
+        };
+        if (workerEl.value) payload.assigned_user_id = Number(workerEl.value);
+        await apiRequest(VERIFIED_ENDPOINTS.appointments.create, { method: 'POST', body: payload });
+        close();
+        toast('Appointment created successfully.', 'success');
+        await Promise.all([loadAppointments(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to create the appointment. Please try again.');
+      }
+    });
+  });
+}
+
+$('create-appointment-btn')?.addEventListener('click', openCreateAppointmentModal);
+
 $('appointments-status')?.addEventListener('change', loadAppointments);
 $('appointments-date')?.addEventListener('change', loadAppointments);
 $('orders-status')?.addEventListener('change', loadOrders);
@@ -592,34 +777,45 @@ function renderServicesTable(list = services) {
 function openServiceModal(s = null) {
   const isEdit = !!s;
   const body = document.createElement('form');
+  body.noValidate = true;
   body.innerHTML = `
-    <div class="field"><label>Service Name *</label><input class="input" id="svc-name" required maxlength="100" value="${isEdit ? escapeHtml(s.service_name || s.name || '') : ''}" /></div>
-    <div class="field"><label>Description</label><textarea class="input" id="svc-desc" rows="2" maxlength="2000">${isEdit ? escapeHtml(s.description || '') : ''}</textarea></div>
+    <div class="field"><label>Service Name *</label><input class="input" id="svc-name" required maxlength="100" value="${isEdit ? escapeHtml(s.service_name || s.name || '') : ''}" placeholder="e.g. Custom Wardrobe" /></div>
+    <div class="field"><label>Description</label><textarea class="input" id="svc-desc" rows="2" maxlength="2000" placeholder="Describe what this service includes">${isEdit ? escapeHtml(s.description || '') : ''}</textarea></div>
     <div class="form-row">
-      <div class="field"><label>Duration (minutes) *</label><input class="input" type="number" id="svc-duration" min="1" required value="${isEdit ? s.duration_minutes ?? 60 : 60}" /></div>
+      <div class="field"><label>Duration (minutes) *</label><input class="input" type="number" id="svc-duration" min="1" required value="${isEdit ? s.duration_minutes ?? 60 : 60}" placeholder="Service duration in minutes" /></div>
       <div class="field"><label>Availability</label><select class="input" id="svc-active"><option value="1" ${!isEdit || Number(s.is_active) === 1 ? 'selected' : ''}>Available</option><option value="0" ${isEdit && Number(s.is_active) !== 1 ? 'selected' : ''}>Unavailable</option></select></div>
-    </div>`;
+    </div>
+    <div class="form-message" role="alert" aria-live="polite"></div>`;
   const footer = document.createElement('div');
   footer.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
   footer.innerHTML = `<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">${isEdit ? 'Save Changes' : 'Add Service'}</button>`;
   const { close } = openModal({ title: isEdit ? 'Edit Service' : 'Add Service', body, footer });
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const nameEl = $('svc-name');
+    const durEl = $('svc-duration');
     const payload = {
-      service_name: $('svc-name').value.trim(),
+      service_name: nameEl.value.trim(),
       description: $('svc-desc').value.trim() || null,
-      duration_minutes: Number($('svc-duration').value),
+      duration_minutes: Number(durEl.value),
       is_active: $('svc-active').value === '1',
     };
-    if (!payload.service_name || !Number.isInteger(payload.duration_minutes) || payload.duration_minutes <= 0) {
-      toast('Name and a positive duration are required.', 'warning'); return;
+    if (!payload.service_name) { showFormError(body, 'Please enter a service name.', nameEl); return; }
+    if (!Number.isInteger(payload.duration_minutes) || payload.duration_minutes <= 0) {
+      showFormError(body, 'Please enter a positive duration in minutes.', durEl); return;
     }
-    try {
-      if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.services.detail(s.id), { method: 'PUT', body: payload });
-      else await apiRequest(VERIFIED_ENDPOINTS.services.create, { method: 'POST', body: payload });
-      close(); toast(isEdit ? 'Service updated.' : 'Service created.', 'success');
-      await Promise.all([loadServices(), loadDashboard()]);
-    } catch (err) { toast(err?.message || 'Service save failed.', 'error'); }
+    await withButtonLoading(btn, isEdit ? 'Saving…' : 'Adding…', async () => {
+      try {
+        if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.services.detail(s.id), { method: 'PUT', body: payload });
+        else await apiRequest(VERIFIED_ENDPOINTS.services.create, { method: 'POST', body: payload });
+        close(); toast(isEdit ? 'Service updated successfully.' : 'Service created successfully.', 'success');
+        await Promise.all([loadServices(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to save service. Please try again.');
+      }
+    });
   });
 }
 
@@ -681,42 +877,58 @@ function renderWorkersTable(list = workers) {
 function openWorkerModal(w = null) {
   const isEdit = !!w;
   const body = document.createElement('form');
+  body.noValidate = true;
   body.innerHTML = `
     <div class="form-row">
-      <div class="field"><label>Full Name *</label><input class="input" id="wk-name" required value="${isEdit ? escapeHtml(w.full_name || '') : ''}" /></div>
-      <div class="field"><label>Username *</label><input class="input" id="wk-username" required value="${isEdit ? escapeHtml(w.username || '') : ''}" /></div>
+      <div class="field"><label>Full Name *</label><input class="input" id="wk-name" required value="${isEdit ? escapeHtml(w.full_name || '') : ''}" placeholder="Enter worker's full name" /></div>
+      <div class="field"><label>Username *</label><input class="input" id="wk-username" required value="${isEdit ? escapeHtml(w.username || '') : ''}" placeholder="Create a username for this worker" /></div>
     </div>
     <div class="form-row">
-      <div class="field"><label>Email</label><input class="input" type="email" id="wk-email" value="${isEdit ? escapeHtml(w.email || '') : ''}" /></div>
-      <div class="field"><label>Phone</label><input class="input" type="tel" id="wk-phone" value="${isEdit ? escapeHtml(w.phone_number || '') : ''}" /></div>
+      <div class="field"><label>Email</label><input class="input" type="email" id="wk-email" value="${isEdit ? escapeHtml(w.email || '') : ''}" placeholder="Enter the worker's email address" /></div>
+      <div class="field"><label>Phone</label><input class="input" type="tel" id="wk-phone" value="${isEdit ? escapeHtml(w.phone_number || '') : ''}" placeholder="e.g. 09XXXXXXXX" /></div>
     </div>
-    ${isEdit ? '' : `<div class="field"><label>Password * <span class="faint">(min 6 chars)</span></label><input class="input" type="password" id="wk-password" required minlength="6" autocomplete="new-password" /></div>`}
-    <div class="field"><label>Account Status</label><select class="input" id="wk-status"><option value="ACTIVE" ${!isEdit || w.account_status === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="INACTIVE" ${isEdit && w.account_status !== 'ACTIVE' ? 'selected' : ''}>Inactive</option></select></div>`;
+    ${isEdit ? '' : `<div class="field"><label>Password * <span class="faint">(min 6 chars)</span></label><input class="input" type="password" id="wk-password" required minlength="6" autocomplete="new-password" placeholder="Create a password (min 6 characters)" /></div>`}
+    <div class="field"><label>Account Status</label><select class="input" id="wk-status"><option value="ACTIVE" ${!isEdit || w.account_status === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="INACTIVE" ${isEdit && w.account_status !== 'ACTIVE' ? 'selected' : ''}>Inactive</option></select></div>
+    <div class="form-message" role="alert" aria-live="polite"></div>`;
   const footer = document.createElement('div');
   footer.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
   footer.innerHTML = `<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">${isEdit ? 'Save Worker' : 'Add Worker'}</button>`;
   const { close } = openModal({ title: isEdit ? `Edit Worker — ${w.full_name || w.username}` : 'Add Worker', body, footer });
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const nameEl = $('wk-name');
+    const userEl = $('wk-username');
+    const emailEl = $('wk-email');
     const payload = {
-      full_name: $('wk-name').value.trim(),
-      username: $('wk-username').value.trim(),
-      email: $('wk-email').value.trim() || null,
+      full_name: nameEl.value.trim(),
+      username: userEl.value.trim(),
+      email: emailEl.value.trim() || null,
       phone_number: $('wk-phone').value.trim() || null,
       account_status: $('wk-status').value,
     };
-    if (!payload.full_name || !payload.username) { toast('Name and username are required.', 'warning'); return; }
+    if (!payload.full_name) { showFormError(body, "Please enter the worker's full name.", nameEl); return; }
+    if (!payload.username) { showFormError(body, 'Please enter a username for this worker.', userEl); return; }
+    if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+      showFormError(body, 'Please enter a valid email address.', emailEl); return;
+    }
     if (!isEdit) {
-      const pw = $('wk-password').value;
-      if (pw.length < 6) { toast('Password must be at least 6 characters.', 'warning'); return; }
+      const pwEl = $('wk-password');
+      const pw = pwEl.value;
+      if (pw.length < 6) { showFormError(body, 'Password must be at least 6 characters.', pwEl); return; }
       payload.password = pw;
     }
-    try {
-      if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.workers.update(w.user_id), { method: 'PUT', body: payload });
-      else await apiRequest(VERIFIED_ENDPOINTS.workers.create, { method: 'POST', body: payload });
-      close(); toast(isEdit ? 'Worker updated.' : 'Worker created.', 'success');
-      await Promise.all([loadWorkers(), loadDashboard()]);
-    } catch (err) { toast(err?.message || 'Worker save failed.', 'error'); }
+    await withButtonLoading(btn, isEdit ? 'Saving…' : 'Adding…', async () => {
+      try {
+        if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.workers.update(w.user_id), { method: 'PUT', body: payload });
+        else await apiRequest(VERIFIED_ENDPOINTS.workers.create, { method: 'POST', body: payload });
+        close(); toast(isEdit ? 'Worker updated successfully.' : 'Worker added successfully.', 'success');
+        await Promise.all([loadWorkers(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to save worker. Please try again.');
+      }
+    });
   });
 }
 
@@ -788,30 +1000,39 @@ function showOrderDetails(o) {
 
 function openPricingModal(o) {
   const body = document.createElement('form');
+  body.noValidate = true;
   body.innerHTML = `
-    <div class="field"><label>Agreed Price (ETB) *</label><input class="input" id="ord-price" required placeholder="0.00" value="${o.agreed_price ?? ''}" /></div>
+    <div class="field"><label>Agreed Price (ETB) *</label><input class="input" id="ord-price" required placeholder="Enter the agreed price" value="${o.agreed_price ?? ''}" /></div>
     <div class="field"><label>Order Status *</label>
       <select class="input" id="ord-status">
         ${['pending', 'confirmed', 'in_progress', 'completed', 'cancelled'].map((s) =>
           `<option value="${s}" ${o.order_status === s ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}
       </select>
-    </div>`;
+    </div>
+    <div class="form-message" role="alert" aria-live="polite"></div>`;
   const footer = document.createElement('div');
   footer.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
   footer.innerHTML = `<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button>`;
   const { close } = openModal({ title: `Order #${o.order_id} — Price & Status`, sub: o.product_name || '', body, footer });
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const agreed_price = $('ord-price').value.trim();
+    clearFormErrors(body);
+    const priceEl = $('ord-price');
+    const agreed_price = priceEl.value.trim();
     const order_status = $('ord-status').value;
     if (!/^\d{1,8}(\.\d{1,2})?$/.test(agreed_price) || Number(agreed_price) <= 0) {
-      toast('Enter a valid price greater than zero.', 'warning'); return;
+      showFormError(body, 'Please enter a valid agreed price greater than zero.', priceEl); return;
     }
-    try {
-      await apiRequest(VERIFIED_ENDPOINTS.orders.pricing(o.order_id), { method: 'PUT', body: { agreed_price, order_status } });
-      close(); toast('Order pricing and status updated.', 'success');
-      await Promise.all([loadOrders(), loadDashboard()]);
-    } catch (err) { toast(err?.message || 'Update failed.', 'error'); }
+    await withButtonLoading(btn, 'Saving…', async () => {
+      try {
+        await apiRequest(VERIFIED_ENDPOINTS.orders.pricing(o.order_id), { method: 'PUT', body: { agreed_price, order_status } });
+        close(); toast('Order pricing and status updated.', 'success');
+        await Promise.all([loadOrders(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to update order.');
+      }
+    });
   });
 }
 
@@ -894,7 +1115,9 @@ function renderPaymentOrderOptions() {
 
 $('record-payment-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
+  const form = e.target;
+  clearFormErrors(form);
+  const fd = new FormData(form);
   const payload = {
     order_id: Number(fd.get('order_id')),
     amount: String(fd.get('amount') || '').trim(),
@@ -902,18 +1125,20 @@ $('record-payment-form')?.addEventListener('submit', async (e) => {
     payment_type: String(fd.get('payment_type') || '').trim(),
     notes: String(fd.get('notes') || '').trim(),
   };
-  if (!payload.order_id || !payload.amount || !payload.payment_method || !payload.payment_type) {
-    toast('Please complete all required fields.', 'warning'); return;
-  }
-  const btn = $('record-payment-submit');
-  btn.disabled = true; btn.textContent = 'Recording…';
-  try {
-    const res = await apiRequest(VERIFIED_ENDPOINTS.payments.record, { method: 'POST', body: payload });
-    toast(res?.message || 'Payment recorded.', 'success');
-    e.target.reset();
-    await Promise.all([loadPayments(), loadOrders(), loadDashboard()]);
-  } catch (err) { toast(err?.message || 'Unable to record payment.', 'error'); }
-  finally { btn.disabled = false; btn.textContent = 'Record Payment'; }
+  if (!payload.order_id) { showFormError(form, 'Please select an order.', $('record-order')); return; }
+  if (!payload.amount || Number(payload.amount) <= 0) { showFormError(form, 'Please enter a payment amount greater than zero.', $('record-amount')); return; }
+  if (!payload.payment_type) { showFormError(form, 'Please select a payment type.', $('record-type')); return; }
+  if (!payload.payment_method) { showFormError(form, 'Please select a payment method.', $('record-method')); return; }
+  await withButtonLoading($('record-payment-submit'), 'Recording…', async () => {
+    try {
+      const res = await apiRequest(VERIFIED_ENDPOINTS.payments.record, { method: 'POST', body: payload });
+      toast(res?.message || 'Payment recorded successfully.', 'success');
+      form.reset();
+      await Promise.all([loadPayments(), loadOrders(), loadDashboard()]);
+    } catch (err) {
+      showFormError(form, err?.message || 'Unable to record payment.');
+    }
+  });
 });
 
 /* ==============================
@@ -1094,58 +1319,62 @@ function openTaskModal(t = null) {
   const body = document.createElement('form');
   body.innerHTML = `
     <div class="field"><label>Order *</label><select class="input" id="task-order" ${isEdit ? 'disabled' : 'required'}>${isEdit ? `<option value="${t.order_id}">#${t.order_id} — ${escapeHtml(t.order_product || '')}</option>` : '<option value="">Select order…</option>' + orderOptions}</select></div>
-    <div class="field"><label>Task Description *</label><textarea class="input" id="task-desc" rows="2" required maxlength="5000">${isEdit ? escapeHtml(t.task_description || '') : ''}</textarea></div>
-    <div class="field"><label>Production Instructions</label><textarea class="input" id="task-instr" rows="2" maxlength="5000">${isEdit ? escapeHtml(t.production_instructions || '') : ''}</textarea></div>
+    <div class="field"><label>Task Description *</label><textarea class="input" id="task-desc" rows="2" required maxlength="5000" placeholder="Describe the work to be completed">${isEdit ? escapeHtml(t.task_description || '') : ''}</textarea></div>
+    <div class="field"><label>Production Instructions</label><textarea class="input" id="task-instr" rows="2" maxlength="5000" placeholder="Add detailed production instructions">${isEdit ? escapeHtml(t.production_instructions || '') : ''}</textarea></div>
     <div class="form-row">
       <div class="field"><label>Worker *</label><select class="input" id="task-worker" required>${workerOptionsHtml}</select></div>
       <div class="field"><label>Priority</label><select class="input" id="task-priority">${TASK_PRIORITIES.map((p) => `<option value="${p}" ${isEdit && t.priority === p ? 'selected' : ''}>${p[0].toUpperCase() + p.slice(1)}</option>`).join('')}</select></div>
     </div>
     <div class="form-row">
-      <div class="field"><label>Start Date</label><input class="input" type="date" id="task-start" value="${isEdit ? (t.start_date || '') : ''}" /></div>
-      <div class="field"><label>Due Date</label><input class="input" type="date" id="task-due" value="${isEdit ? (t.due_date || '') : ''}" /></div>
+      <div class="field"><label>Start Date</label><input class="input" type="date" id="task-start" value="${isEdit ? (t.start_date || '') : ''}" placeholder="Select start date" /></div>
+      <div class="field"><label>Due Date</label><input class="input" type="date" id="task-due" value="${isEdit ? (t.due_date || '') : ''}" placeholder="Select due date" /></div>
     </div>
     ${isEdit ? `
     <div class="form-row">
       <div class="field"><label>Status</label><select class="input" id="task-status">${Object.entries(TASK_STATUS_LABEL).map(([v, l]) => `<option value="${v}" ${t.task_status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Progress (%)</label><input class="input" type="number" id="task-progress" min="0" max="100" value="${t.progress_percentage ?? 0}" /></div>
+      <div class="field"><label>Progress (%)</label><input class="input" type="number" id="task-progress" min="0" max="100" value="${t.progress_percentage ?? 0}" placeholder="Progress percentage" /></div>
     </div>
-    <div class="field"><label>Problem Report</label><textarea class="input" id="task-problem" rows="2" maxlength="5000">${escapeHtml(t.problem_report || '')}</textarea></div>` : ''}`;
+    <div class="field"><label>Problem Report</label><textarea class="input" id="task-problem" rows="2" maxlength="5000" placeholder="Describe any problem encountered">${escapeHtml(t.problem_report || '')}</textarea></div>` : ''}`;
 
   const footer = document.createElement('div');
   footer.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
   footer.innerHTML = '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">' + (isEdit ? 'Save Task' : 'Create Task') + '</button>';
   const { close } = openModal({ title: isEdit ? `Edit Task #${t.task_id}` : 'New Production Task', body, footer, wide: true });
 
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const descEl = $('task-desc');
+    const workerEl = $('task-worker');
+    const orderEl = $('task-order');
     const payload = {
-      task_description: $('task-desc').value.trim(),
+      task_description: descEl.value.trim(),
       production_instructions: $('task-instr').value.trim() || null,
-      worker_id: Number($('task-worker').value),
+      worker_id: Number(workerEl.value),
       priority: $('task-priority').value,
       start_date: $('task-start').value || null,
       due_date: $('task-due').value || null,
     };
-    if (!isEdit) payload.order_id = Number($('task-order').value);
+    if (!isEdit) payload.order_id = Number(orderEl.value);
     else {
       payload.task_status = $('task-status').value;
       payload.progress_percentage = Number($('task-progress').value);
       payload.problem_report = $('task-problem').value.trim() || null;
     }
-    if (!payload.task_description) { toast('Task description is required.', 'warning'); return; }
-    if (!payload.worker_id) { toast('Select a worker.', 'warning'); return; }
-    if (!isEdit && !payload.order_id) { toast('Select an order.', 'warning'); return; }
-    const btn = body.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.tasks.update(t.task_id), { method: 'PUT', body: payload });
-      else await apiRequest(VERIFIED_ENDPOINTS.tasks.create, { method: 'POST', body: payload });
-      close(); toast(isEdit ? 'Task updated.' : 'Task created.', 'success');
-      await loadTasks();
-    } catch (err) {
-      toast(err?.message || 'Task save failed.', 'error');
-      btn.disabled = false;
-    }
+    if (!isEdit && !payload.order_id) { showFormError(body, 'Please select an order.', orderEl); return; }
+    if (!payload.task_description) { showFormError(body, 'Please enter a task description.', descEl); return; }
+    if (!payload.worker_id) { showFormError(body, 'Please select a worker.', workerEl); return; }
+    await withButtonLoading(btn, isEdit ? 'Saving…' : 'Creating…', async () => {
+      try {
+        if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.tasks.update(t.task_id), { method: 'PUT', body: payload });
+        else await apiRequest(VERIFIED_ENDPOINTS.tasks.create, { method: 'POST', body: payload });
+        close(); toast(isEdit ? 'Task updated successfully.' : 'Task created successfully.', 'success');
+        await loadTasks();
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to save task. Please try again.');
+      }
+    });
   });
 }
 
@@ -1309,14 +1538,14 @@ function openMaterialModal(m = null) {
   const isEdit = !!m;
   const body = document.createElement('form');
   body.innerHTML = `
-    <div class="field"><label>Material Name *</label><input class="input" id="mat-name" required maxlength="100" value="${isEdit ? escapeHtml(m.material_name || '') : ''}" /></div>
-    <div class="field"><label>Description</label><textarea class="input" id="mat-desc" rows="2" maxlength="2000">${isEdit ? escapeHtml(m.description || '') : ''}</textarea></div>
+    <div class="field"><label>Material Name *</label><input class="input" id="mat-name" required maxlength="100" value="${isEdit ? escapeHtml(m.material_name || '') : ''}" placeholder="e.g. Teak Wood" /></div>
+    <div class="field"><label>Description</label><textarea class="input" id="mat-desc" rows="2" maxlength="2000" placeholder="Describe the material and its uses">${isEdit ? escapeHtml(m.description || '') : ''}</textarea></div>
     <div class="form-row">
-      <div class="field"><label>Unit *</label><input class="input" id="mat-unit" required maxlength="30" placeholder="pcs, kg, m…" value="${isEdit ? escapeHtml(m.unit || '') : ''}" /></div>
-      <div class="field"><label>Minimum Stock Level</label><input class="input" id="mat-min" type="number" min="0" step="0.01" value="${isEdit ? (m.minimum_stock_level ?? '') : ''}" /></div>
+      <div class="field"><label>Unit *</label><input class="input" id="mat-unit" required maxlength="30" placeholder="e.g. pieces, metres, kg, sheets" value="${isEdit ? escapeHtml(m.unit || '') : ''}" /></div>
+      <div class="field"><label>Minimum Stock Level</label><input class="input" id="mat-min" type="number" min="0" step="0.01" value="${isEdit ? (m.minimum_stock_level ?? '') : ''}" placeholder="Enter the minimum stock quantity" /></div>
     </div>
     <div class="form-row">
-      <div class="field"><label>Unit Cost (ETB)</label><input class="input" id="mat-cost" type="number" min="0" step="0.01" value="${isEdit ? (m.unit_cost ?? '') : ''}" /></div>
+      <div class="field"><label>Unit Cost (ETB)</label><input class="input" id="mat-cost" type="number" min="0" step="0.01" value="${isEdit ? (m.unit_cost ?? '') : ''}" placeholder="Enter the price per unit" /></div>
       <div class="field"><label>Status</label><select class="input" id="mat-active"><option value="1" ${!isEdit || Number(m.is_active) === 1 ? 'selected' : ''}>Active</option><option value="0" ${isEdit && Number(m.is_active) !== 1 ? 'selected' : ''}>Inactive</option></select></div>
     </div>
     ${isEdit ? `<div class="field"><label>Quantity on Hand</label><input class="input" value="${m.quantity_available ?? 0} ${escapeHtml(m.unit || '')}" disabled /><p class="small faint" style="margin:4px 0 0;">Use Record Transaction to change stock — quantities are never edited directly.</p></div>` : ''}`;
@@ -1325,28 +1554,32 @@ function openMaterialModal(m = null) {
   footer.innerHTML = '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">' + (isEdit ? 'Save Material' : 'Add Material') + '</button>';
   const { close } = openModal({ title: isEdit ? `Edit ${m.material_name}` : 'Add Material', body, footer });
 
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const nameEl = $('mat-name');
+    const unitEl = $('mat-unit');
     const payload = {
-      material_name: $('mat-name').value.trim(),
+      material_name: nameEl.value.trim(),
       description: $('mat-desc').value.trim() || null,
-      unit: $('mat-unit').value.trim(),
+      unit: unitEl.value.trim(),
       minimum_stock_level: $('mat-min').value === '' ? null : $('mat-min').value,
       unit_cost: $('mat-cost').value === '' ? null : $('mat-cost').value,
       is_active: $('mat-active').value === '1',
     };
-    if (!payload.material_name || !payload.unit) { toast('Name and unit are required.', 'warning'); return; }
-    const btn = body.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.inventory.material(idSafe(m.material_id)), { method: 'PUT', body: payload });
-      else await apiRequest(VERIFIED_ENDPOINTS.inventory.materials, { method: 'POST', body: payload });
-      close(); toast(isEdit ? 'Material updated.' : 'Material created.', 'success');
-      await loadMaterials();
-    } catch (err) {
-      toast(err?.message || 'Material save failed.', 'error');
-      btn.disabled = false;
-    }
+    if (!payload.material_name) { showFormError(body, 'Please enter the material name.', nameEl); return; }
+    if (!payload.unit) { showFormError(body, 'Please enter the measurement unit.', unitEl); return; }
+    await withButtonLoading(btn, isEdit ? 'Saving…' : 'Adding…', async () => {
+      try {
+        if (isEdit) await apiRequest(VERIFIED_ENDPOINTS.inventory.material(idSafe(m.material_id)), { method: 'PUT', body: payload });
+        else await apiRequest(VERIFIED_ENDPOINTS.inventory.materials, { method: 'POST', body: payload });
+        close(); toast(isEdit ? 'Inventory item updated successfully.' : 'Inventory item added successfully.', 'success');
+        await loadMaterials();
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to save inventory item. Please try again.');
+      }
+    });
   });
 }
 
@@ -1372,32 +1605,37 @@ function openStockModal(presetMaterial = null) {
     <div class="field"><label>Material *</label><select class="input" id="txn-mat" required>${materialOptions(presetMaterial?.material_id)}</select></div>
     <div class="form-row">
       <div class="field"><label>Type *</label><select class="input" id="txn-dir"><option value="STOCK_IN">Stock In</option><option value="STOCK_OUT">Stock Out</option></select></div>
-      <div class="field"><label>Quantity *</label><input class="input" id="txn-qty" type="number" min="0.01" step="0.01" required /></div>
+      <div class="field"><label>Quantity *</label><input class="input" id="txn-qty" type="number" min="0.01" step="0.01" required placeholder="Enter quantity" /></div>
     </div>
-    <div class="field"><label>Notes</label><input class="input" id="txn-notes" maxlength="2000" placeholder="Optional note" /></div>`;
+    <div class="field"><label>Notes</label><input class="input" id="txn-notes" maxlength="2000" placeholder="e.g. Initial stock, purchase, or workshop usage" /></div>`;
   const footer = document.createElement('div');
   footer.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
   footer.innerHTML = '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Record</button>';
   const { close } = openModal({ title: 'Record Stock Transaction', body, footer });
 
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const matEl = $('txn-mat');
+    const qtyEl = $('txn-qty');
     const payload = {
-      material_id: Number($('txn-mat').value),
+      material_id: Number(matEl.value),
       transaction_type: $('txn-dir').value,
-      quantity: $('txn-qty').value,
+      quantity: qtyEl.value,
       notes: $('txn-notes').value.trim() || null,
     };
-    const btn = body.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      await apiRequest(VERIFIED_ENDPOINTS.inventory.transactions, { method: 'POST', body: payload });
-      close(); toast('Stock transaction recorded.', 'success');
-      await loadInventory();
-    } catch (err) {
-      toast(err?.message || 'Transaction failed.', 'error');
-      btn.disabled = false;
-    }
+    if (!payload.material_id) { showFormError(body, 'Please select a material.', matEl); return; }
+    if (!payload.quantity || Number(payload.quantity) <= 0) { showFormError(body, 'Please enter a quantity greater than zero.', qtyEl); return; }
+    await withButtonLoading(btn, 'Recording…', async () => {
+      try {
+        await apiRequest(VERIFIED_ENDPOINTS.inventory.transactions, { method: 'POST', body: payload });
+        close(); toast('Stock transaction recorded successfully.', 'success');
+        await loadInventory();
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to record stock transaction.');
+      }
+    });
   });
 }
 
@@ -1491,8 +1729,10 @@ function openDeliveryModal(d) {
   footer.innerHTML = '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="submit" class="btn btn-primary">Save</button>';
   const { close } = openModal({ title: `Delivery — Order #${d.order_id}`, body, footer });
 
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
     const payload = {
       delivery_status: $('del-new-status').value,
       expected_delivery_date: $('del-expected').value || null,
@@ -1501,16 +1741,15 @@ function openDeliveryModal(d) {
     if (actual && payload.delivery_status === 'delivered' && actual.value) {
       payload.actual_delivery_date = actual.value;
     }
-    const btn = body.querySelector('button[type="submit"]');
-    btn.disabled = true;
-    try {
-      await apiRequest(VERIFIED_ENDPOINTS.orders.delivery(d.order_id), { method: 'PUT', body: payload });
-      close(); toast('Delivery updated.', 'success');
-      await Promise.all([loadDeliveries(), loadOrders(), loadDashboard()]);
-    } catch (err) {
-      toast(err?.message || 'Delivery update failed.', 'error');
-      btn.disabled = false;
-    }
+    await withButtonLoading(btn, 'Saving…', async () => {
+      try {
+        await apiRequest(VERIFIED_ENDPOINTS.orders.delivery(d.order_id), { method: 'PUT', body: payload });
+        close(); toast('Delivery updated successfully.', 'success');
+        await Promise.all([loadDeliveries(), loadOrders(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to update delivery.');
+      }
+    });
   });
 }
 

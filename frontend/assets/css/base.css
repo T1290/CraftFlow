@@ -154,6 +154,23 @@ select.input {
 }
 select.input option { background: var(--color-surface-2); color: var(--color-text); }
 
+/* Appointment date pickers — keep dashboard theme for the field itself,
+   make the native calendar icon white and visible on all dashboards. */
+input[type="date"] {
+  color-scheme: dark;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  background: transparent;
+  cursor: pointer;
+  filter: brightness(0) invert(1);
+  opacity: 1;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  filter: brightness(0) invert(1) drop-shadow(0 0 2px rgba(255, 255, 255, 0.55));
+}
+
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 

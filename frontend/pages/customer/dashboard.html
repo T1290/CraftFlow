@@ -137,16 +137,16 @@
                   <select class="input" id="booking-service" required><option value="">Loading services…</option></select>
                 </div>
                 <div class="form-row">
-                  <div class="field"><label for="booking-date">Date *</label><input class="input" type="date" id="booking-date" required /></div>
-                  <div class="field"><label for="booking-purpose">Purpose *</label><input class="input" type="text" id="booking-purpose" maxlength="200" placeholder="e.g. Measurement for dining table" required /></div>
+                  <div class="field"><label for="booking-date">Date *</label><input class="input" type="date" id="booking-date" required placeholder="Select appointment date" /></div>
+                  <div class="field"><label for="booking-purpose">Purpose *</label><input class="input" type="text" id="booking-purpose" maxlength="200" placeholder="Briefly explain what you need from the workshop" required /><select class="input" id="booking-purpose-suggestions"><option value="">Purpose suggestions…</option></select><p class="small faint" style="margin:4px 0 0;">Select a suggestion or type your own.</p></div>
                 </div>
                 <div class="form-row">
-                  <div class="field"><label for="booking-start-time">Start Time *</label><input class="input" type="time" id="booking-start-time" required /></div>
+                  <div class="field"><label for="booking-start-time">Start Time *</label><input class="input" type="time" id="booking-start-time" required placeholder="Select start time" /></div>
                   <div class="field"><label for="booking-end-time">End Time *</label><input class="input" type="time" id="booking-end-time" readonly /></div>
                 </div>
                 <div class="field">
                   <label for="booking-description">Description</label>
-                  <textarea class="input" id="booking-description" rows="3" placeholder="Anything the workshop should know…"></textarea>
+                  <textarea class="input" id="booking-description" rows="3" placeholder="Add any other information we should know"></textarea>
                 </div>
                 <div id="booking-message" class="form-message"></div>
                 <div class="toolbar">
@@ -189,16 +189,16 @@
                   <div class="field"><label for="order-product">Product Name *</label><input class="input" type="text" id="order-product" name="product_name" maxlength="100" placeholder="e.g. Solid oak dining table" required /></div>
                   <div class="field"><label for="order-quantity">Quantity *</label><input class="input" type="number" id="order-quantity" name="quantity" min="1" step="1" value="1" required /></div>
                 </div>
-                <div class="field"><label for="order-description">Order Description</label><textarea class="input" id="order-description" name="order_description" rows="2" placeholder="Overall description of the piece…"></textarea></div>
+                <div class="field"><label for="order-description">Order Description</label><textarea class="input" id="order-description" name="order_description" rows="2" placeholder="Describe the item you want us to make"></textarea></div>
                 <div class="form-row">
-                  <div class="field"><label for="order-design">Design Details</label><textarea class="input" id="order-design" name="design_details" rows="2" placeholder="Style, joinery, finish…"></textarea></div>
-                  <div class="field"><label for="order-dimensions">Dimensions</label><input class="input" type="text" id="order-dimensions" name="dimensions" maxlength="200" placeholder="e.g. 180 x 90 x 75 cm" /></div>
+                  <div class="field"><label for="order-design">Design Details</label><textarea class="input" id="order-design" name="design_details" rows="2" placeholder="Describe your preferred design or finish"></textarea></div>
+                  <div class="field"><label for="order-dimensions">Dimensions</label><input class="input" type="text" id="order-dimensions" name="dimensions" maxlength="200" placeholder="Enter your preferred measurements (e.g. 180 x 90 x 75 cm)" /></div>
                 </div>
                 <div class="form-row">
                   <div class="field"><label for="order-materials">Material Requirements</label><input class="input" type="text" id="order-materials" name="material_requirements" maxlength="300" placeholder="e.g. Oak, brass fittings" /></div>
                   <div class="field"><label for="order-color">Color</label><input class="input" type="text" id="order-color" name="color" maxlength="100" placeholder="e.g. Natural oak / matte black" /></div>
                 </div>
-                <div class="field"><label for="order-special">Special Requests</label><textarea class="input" id="order-special" name="special_requests" rows="2" placeholder="Deadlines, engraving, delivery notes…"></textarea></div>
+                <div class="field"><label for="order-special">Special Requests</label><textarea class="input" id="order-special" name="special_requests" rows="2" placeholder="Add any other information we should know"></textarea></div>
                 <button type="submit" class="btn btn-primary" id="order-submit">Submit Custom Order</button>
               </form>
             </div>
@@ -246,12 +246,12 @@
               <form id="payment-form" novalidate>
                 <div class="field"><label for="payment-order">Order *</label><select class="input" id="payment-order" name="order_id" required><option value="">Loading orders…</option></select></div>
                 <div class="form-row">
-                  <div class="field"><label for="payment-amount">Amount (ETB) *</label><input class="input" type="text" id="payment-amount" name="amount" placeholder="0.00" required /></div>
+                  <div class="field"><label for="payment-amount">Amount (ETB) *</label><input class="input" type="text" id="payment-amount" name="amount" placeholder="Enter the payment amount" required /></div>
                   <div class="field"><label for="payment-type">Payment Type *</label><select class="input" id="payment-type" name="payment_type" required><option value="">Select…</option><option value="DEPOSIT">Deposit</option><option value="PARTIAL">Partial</option><option value="FINAL">Final</option></select></div>
                 </div>
                 <div class="form-row">
                   <div class="field"><label for="payment-method">Method *</label><select class="input" id="payment-method" name="payment_method" required><option value="">Select…</option><option value="TELEBIRR">Telebirr</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CASH">Cash</option><option value="OTHER">Other</option></select></div>
-                  <div class="field"><label for="payment-ref">Transaction Reference</label><input class="input" type="text" id="payment-ref" name="transaction_reference" maxlength="120" placeholder="e.g. receipt number" /></div>
+                  <div class="field"><label for="payment-ref">Transaction Reference</label><input class="input" type="text" id="payment-ref" name="transaction_reference" maxlength="120" placeholder="Enter the transaction reference" /></div>
                 </div>
                 <button type="submit" class="btn btn-primary" id="payment-submit">Submit Payment</button>
               </form>

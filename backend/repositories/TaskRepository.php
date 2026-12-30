@@ -108,7 +108,7 @@ class TaskRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('production_tasks');
+        return (int) $this->db->lastInsertId('tasks_task_id_seq');
     }
 
     public function update(int $id, array $data): bool

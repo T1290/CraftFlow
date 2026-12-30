@@ -47,12 +47,14 @@ const STATUS_META = {
   CANCELLED: { label: 'Cancelled', cls: 'badge-neutral' },
   COMPLETED: { label: 'Completed', cls: 'badge-success' },
   NO_SHOW: { label: 'No Show', cls: 'badge-danger' },
-  // order statuses
+  // order & delivery statuses
   pending: { label: 'Pending', cls: 'badge-warning' },
   confirmed: { label: 'Confirmed', cls: 'badge-info' },
   in_progress: { label: 'In Production', cls: 'badge-secondary' },
   completed: { label: 'Completed', cls: 'badge-success' },
   cancelled: { label: 'Cancelled', cls: 'badge-neutral' },
+  scheduled: { label: 'Scheduled', cls: 'badge-info' },
+  delivered: { label: 'Delivered', cls: 'badge-success' },
   // payment statuses
   APPROVED: { label: 'Approved', cls: 'badge-success' },
   PAID: { label: 'Paid', cls: 'badge-success' },

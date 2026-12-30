@@ -42,7 +42,7 @@ class PasswordResetService
     private PasswordResetTokenRepository $tokenRepo;
     private MailTransportInterface $mailer;
     private AuditLogService $auditLog;
-    private RateLimiter $rateLimiter;
+    private RateLimiterInterface $rateLimiter;
     private string $appUrl;
 
     public function __construct(
@@ -51,7 +51,7 @@ class PasswordResetService
         ?PasswordResetTokenRepository $tokenRepo = null,
         ?MailTransportInterface $mailer = null,
         ?AuditLogService $auditLog = null,
-        ?RateLimiter $rateLimiter = null,
+        $rateLimiter = null,
         ?string $appUrl = null
     ) {
         $this->db = $db ?? Database::getConnection();
@@ -59,7 +59,7 @@ class PasswordResetService
         $this->tokenRepo = $tokenRepo ?? new PasswordResetTokenRepository($this->db);
         $this->mailer = $mailer ?? new MailService();
         $this->auditLog = $auditLog ?? new AuditLogService();
-        $this->rateLimiter = $rateLimiter ?? new RateLimiter();
+        $this->rateLimiter = $rateLimiter ?? new DatabaseRateLimiter($this->db);
         $this->appUrl = $appUrl ?? (string) ($_ENV['APP_URL'] ?? 'http://localhost/CraftFlow');
     }
 

@@ -49,7 +49,7 @@ class DashboardController extends Controller
                 'SELECT a.*, s.service_name FROM appointments a
                  JOIN services s ON a.service_id = s.service_id
                  WHERE a.customer_id = ? AND a.status IN (?, ?)
-                 AND a.appointment_date >= CURDATE()
+                 AND a.appointment_date >= CURRENT_DATE
                  ORDER BY a.appointment_date ASC, a.start_time ASC
                  LIMIT 1',
                 [$userId, 'PENDING', 'CONFIRMED']
@@ -119,7 +119,7 @@ class DashboardController extends Controller
                  FROM appointments a
                  JOIN users u ON a.customer_id = u.user_id
                  JOIN services s ON a.service_id = s.service_id
-                 WHERE a.appointment_date = CURDATE()
+                 WHERE a.appointment_date = CURRENT_DATE
                  ORDER BY a.start_time ASC'
             );
 
@@ -175,7 +175,7 @@ class DashboardController extends Controller
                  FROM appointments a
                  JOIN users u ON a.customer_id = u.user_id
                  JOIN services s ON a.service_id = s.service_id
-                 WHERE a.assigned_user_id = ? AND a.appointment_date = CURDATE()
+                 WHERE a.assigned_user_id = ? AND a.appointment_date = CURRENT_DATE
                  ORDER BY a.start_time ASC',
                 [$userId]
             );
@@ -186,7 +186,7 @@ class DashboardController extends Controller
                  JOIN users u ON a.customer_id = u.user_id
                  JOIN services s ON a.service_id = s.service_id
                  WHERE a.assigned_user_id = ?
-                 AND a.appointment_date > CURDATE()
+                 AND a.appointment_date > CURRENT_DATE
                  AND a.status = ?
                  ORDER BY a.appointment_date ASC, a.start_time ASC',
                 [$userId, 'CONFIRMED']

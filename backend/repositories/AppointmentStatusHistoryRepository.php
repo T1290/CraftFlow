@@ -37,7 +37,7 @@ class AppointmentStatusHistoryRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('appointment_status_history');
+        return (int) $this->db->lastInsertId('appointment_status_history_id_seq');
     }
 
     public function findByAppointment(int $appointmentId): array

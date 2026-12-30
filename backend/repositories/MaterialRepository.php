@@ -81,7 +81,7 @@ class MaterialRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('materials');
+        return (int) $this->db->lastInsertId('materials_material_id_seq');
     }
 
     public function update(int $id, array $data): bool
@@ -199,6 +199,6 @@ class MaterialRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('stock_transactions');
+        return (int) $this->db->lastInsertId('materials_material_id_seq');
     }
 }

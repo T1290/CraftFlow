@@ -27,16 +27,16 @@ class AppointmentService
     private ServiceRepository $serviceRepo;
     private Connection $db;
     private ?NotificationService $notifications = null;
-    private SlotLock $slotLock;
+    private SlotLockInterface $slotLock;
 
-    public function __construct(?NotificationService $notifications = null, ?SlotLock $slotLock = null)
+    public function __construct(?NotificationService $notifications = null, ?SlotLockInterface $slotLock = null)
     {
         $this->appointmentRepo = new AppointmentRepository();
         $this->historyRepo = new AppointmentStatusHistoryRepository();
         $this->serviceRepo = new ServiceRepository();
         $this->db = Database::getConnection();
         $this->notifications = $notifications;
-        $this->slotLock = $slotLock ?? new SlotLock();
+        $this->slotLock = $slotLock ?? new DatabaseSlotLock($this->db);
     }
 
     /**
@@ -83,6 +83,11 @@ class AppointmentService
             $this->db->beginTransaction();
 
             try {
+            // Validate customer exists and is an active customer
+            if (!$this->isActiveCustomer((int) ($data['customer_id'] ?? 0))) {
+                throw new \InvalidArgumentException('Selected customer not found or inactive');
+            }
+
             // Validate service exists
             $service = $this->serviceRepo->findById((int) $data['service_id']);
             if (!$service || !$service->isActive) {
@@ -99,13 +104,17 @@ class AppointmentService
                     throw new \InvalidArgumentException('The requested time slot is not available');
                 }
             } else {
+                $assignedWorkerId = (int) $data['assigned_user_id'];
+                if (!$this->isActiveWorker($assignedWorkerId)) {
+                    throw new \InvalidArgumentException('Invalid worker assignment');
+                }
                 // Check worker-specific conflict
-if ($this->appointmentRepo->hasConflict(
-    (int) $data['assigned_user_id'],
-    $data['appointment_date'],
-    $data['start_time'],
-    $data['end_time']
-)) {
+                if ($this->appointmentRepo->hasConflict(
+                    $assignedWorkerId,
+                    $data['appointment_date'],
+                    $data['start_time'],
+                    $data['end_time']
+                )) {
                     throw new \InvalidArgumentException('The selected worker is not available at this time');
                 }
             }
@@ -151,6 +160,25 @@ if ($this->appointmentRepo->hasConflict(
             $this->historyRepo->create($history);
 
             $this->db->commit();
+
+            if ($creationSource === 'MANAGER') {
+                $this->notify(
+                    (int) $appointment->customerId,
+                    'Appointment scheduled',
+                    'Your appointment on ' . $appointment->appointmentDate . ' has been scheduled and confirmed.',
+                    'appointment',
+                    $appointmentId
+                );
+                if ($appointment->assignedUserId !== null) {
+                    $this->notify(
+                        (int) $appointment->assignedUserId,
+                        'New appointment assigned',
+                        'You have been assigned to an appointment on ' . $appointment->appointmentDate . '.',
+                        'appointment',
+                        $appointmentId
+                    );
+                }
+            }
 
             return $appointment;
             } catch (\Throwable $e) {
@@ -881,6 +909,26 @@ if ($workerId !== null) {
     }
 
     /**
+     * Check whether a user is an active customer.
+     */
+    private function isActiveCustomer(int $customerId): bool
+    {
+        if ($customerId <= 0) {
+            return false;
+        }
+
+        $customer = $this->db->fetchAssociative(
+            'SELECT user_id FROM users
+             WHERE user_id = ?
+             AND role = ?
+             AND account_status = ?',
+            [$customerId, 'CUSTOMER', 'ACTIVE']
+        );
+
+        return $customer !== false;
+    }
+
+    /**
      * Check whether a user is an active worker.
      */
     private function isActiveWorker(int $workerId): bool
@@ -907,7 +955,7 @@ if ($workerId !== null) {
     {
         try {
             $this->notifications ??= new NotificationService();
-            $this->notifications->create($userId, $title, $message, $type, $referenceId);
+            $this->notifications->notify($userId, $title, $message, $type);
         } catch (\Throwable $e) {
             error_log('Notification dispatch failed: ' . $e->getMessage());
         }

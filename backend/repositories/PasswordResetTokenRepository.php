@@ -27,14 +27,18 @@ class PasswordResetTokenRepository
     public function create(int $userId, string $tokenHash, int $ttlMinutes = 15): int
     {
         $ttl = max(1, (int) $ttlMinutes);
+        $isPg = str_contains(get_class($this->db->getDatabasePlatform()), 'PostgreSQL');
+        $expr = $isPg
+            ? "NOW() + ({$ttl} * INTERVAL '1 minute')"
+            : "DATE_ADD(NOW(), INTERVAL {$ttl} MINUTE)";
 
         $this->db->executeStatement(
             "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-             VALUES (?, ?, DATE_ADD(NOW(), INTERVAL {$ttl} MINUTE))",
+             VALUES (?, ?, {$expr})",
             [$userId, $tokenHash]
         );
 
-        return (int) $this->db->lastInsertId('password_reset_tokens');
+        return (int) $this->db->lastInsertId('password_reset_tokens_token_id_seq');
     }
 
     /**
@@ -120,12 +124,16 @@ class PasswordResetTokenRepository
     public function countRecentForUser(int $userId, int $windowMinutes = 15): int
     {
         $window = max(1, (int) $windowMinutes);
+        $isPg = str_contains(get_class($this->db->getDatabasePlatform()), 'PostgreSQL');
+        $expr = $isPg
+            ? "NOW() - ({$window} * INTERVAL '1 minute')"
+            : "DATE_SUB(NOW(), INTERVAL {$window} MINUTE)";
 
         return (int) $this->db->fetchOne(
             "SELECT COUNT(*)
              FROM password_reset_tokens
              WHERE user_id = ?
-               AND created_at >= DATE_SUB(NOW(), INTERVAL {$window} MINUTE)",
+               AND created_at >= {$expr}",
             [$userId]
         );
     }

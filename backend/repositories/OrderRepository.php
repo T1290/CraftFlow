@@ -49,7 +49,7 @@ class OrderRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('orders');
+        return (int) $this->db->lastInsertId('orders_order_id_seq');
     }
 
     /**

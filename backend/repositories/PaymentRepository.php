@@ -40,9 +40,7 @@ public function createSubmission(array $data): int
             ]
         );
 
-        return (int) $this->db->lastInsertId(
-            'payment_submissions'
-        );
+        return (int) $this->db->lastInsertId('payments_payment_id_seq');
     }
 
     /**
@@ -158,7 +156,7 @@ public function createSubmission(array $data): int
             ]
         );
 
-        return (int) $this->db->lastInsertId('payments');
+        return (int) $this->db->lastInsertId('payments_payment_id_seq');
     }
 
     /**

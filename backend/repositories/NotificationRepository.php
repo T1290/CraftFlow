@@ -24,7 +24,7 @@ class NotificationRepository
             [$userId, $title, $message, $type]
         );
 
-        return (int) $this->db->lastInsertId('notifications');
+        return (int) $this->db->lastInsertId('notifications_notification_id_seq');
     }
 
     /**

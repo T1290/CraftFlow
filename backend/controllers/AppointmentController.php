@@ -88,6 +88,12 @@ public function __construct(
         $userRole = $this->getUserRole();
         $userId = $this->getUserId();
 
+        // Only customers and managers can create appointments (workers cannot).
+        if (!in_array($userRole, ['CUSTOMER', 'MANAGER'], true)) {
+            $this->response->error('Insufficient permissions', Response::FORBIDDEN);
+            return;
+        }
+
         // Customers can only create for themselves — inject customer_id into
         // the request so the validator sees it before validation runs.
         if ($userRole === 'CUSTOMER') {
@@ -104,12 +110,6 @@ public function __construct(
         $creationSource = ($userRole === 'CUSTOMER') ? 'CUSTOMER' : 'MANAGER';
         $customerId = (int) $this->input('customer_id');
 
-        // Managers can create for any customer
-        if (!in_array($userRole, ['CUSTOMER', 'MANAGER'], true)) {
-            $this->response->error('Insufficient permissions', Response::FORBIDDEN);
-            return;
-        }
-
         try {
             $appointment = $this->service->create([
                 'customer_id' => $customerId,
@@ -124,6 +124,17 @@ public function __construct(
                 'assigned_user_id' => $this->input('assigned_user_id') ?: null,
                 'manager_notes' => $this->input('manager_notes'),
             ]);
+
+            try {
+                (new \App\Services\AuditLogService())->record(
+                    $userId,
+                    'APPOINTMENT_CREATE',
+                    'appointment',
+                    (int) $appointment->id
+                );
+            } catch (\Throwable $auditError) {
+                error_log('Audit log failed: ' . $auditError->getMessage());
+            }
 
             $this->response->success(
                 $appointment->toArray(),

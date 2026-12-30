@@ -10,6 +10,25 @@ use App\Core\Database;
 $appConfig = require __DIR__ . '/config/app.php';
 $config = require __DIR__ . '/config/database.php';
 
+// CORS support for decoupled Render Static Site frontend
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowedRaw = (string) ($_ENV['CORS_ALLOWED_ORIGINS'] ?? $_ENV['FRONTEND_URL'] ?? '');
+$allowedOrigins = array_filter(array_map('trim', explode(',', $allowedRaw)));
+$isCrossOrigin = $origin !== '' && in_array($origin, $allowedOrigins, true);
+
+if ($isCrossOrigin) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Access-Control-Allow-Credentials: true');
+    header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Accept');
+    header('Vary: Origin');
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
+}
+
 // Start session (must be before any output)
 if (session_status() === PHP_SESSION_NONE) {
     // Detect HTTPS directly or behind a TLS-terminating proxy.
@@ -28,7 +47,7 @@ if (session_status() === PHP_SESSION_NONE) {
         'domain' => '',
         'secure' => $isHttps,
         'httponly' => true,
-        'samesite' => 'Lax',
+        'samesite' => ($isHttps && $isCrossOrigin) ? 'None' : 'Lax',
     ]);
 
     session_start();
@@ -42,6 +61,10 @@ $app = new Application($config);
 
 // Define routes
 $router = $app->getRouter();
+
+// Health check
+$router->add('GET', '/api/health', 'HealthController@check');
+$router->add('GET', '/health', 'HealthController@check');
 
 // ============================================================================
 // Authentication Routes

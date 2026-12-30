@@ -44,7 +44,7 @@ class AppointmentRepository
             ]
         );
 
-        return (int) $this->db->lastInsertId('appointments');
+        return (int) $this->db->lastInsertId('appointments_id_seq');
     }
 
     /**
@@ -287,7 +287,7 @@ class AppointmentRepository
      */
     public function getToday(?int $workerId = null): array
     {
-        $sql = "SELECT * FROM appointments WHERE appointment_date = CURDATE()";
+        $sql = "SELECT * FROM appointments WHERE appointment_date = CURRENT_DATE";
         $params = [];
 
         if ($workerId !== null) {

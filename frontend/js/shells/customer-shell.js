@@ -10,6 +10,8 @@ import {
   statusBadge, statusLabel, todayLocalISO, isTerminalAppointment,
 } from '../core/utils.js';
 import { openModal, confirmAction, toast } from '../ui/overlays.js';
+import { clearFormErrors, showFormError, withButtonLoading } from '../ui/form-feedback.js';
+import { purposeSuggestionsForService } from '../core/service-purposes.js';
 
 const SECTIONS = {
   overview: { title: 'Overview', subtitle: 'Your workshop activity at a glance' },
@@ -293,6 +295,7 @@ async function showAppointmentDetails(a) {
   histBox.appendChild(el('h4', 'small', 'Status History'));
   const histList = el('div', 'mt-2');
   histList.innerHTML = '<p class="small muted">Loading history…</p>';
+  histBox.appendChild(histList);
   body.appendChild(histBox);
 
   const { close } = openModal({
@@ -350,11 +353,11 @@ function openRescheduleRequest(a) {
   const body = document.createElement('form');
   body.innerHTML = `
     <div class="form-row">
-      <div class="field"><label for="rs-date">New Date</label><input class="input" type="date" id="rs-date" required /></div>
-      <div class="field"><label for="rs-start">Start Time</label><input class="input" type="time" id="rs-start" required /></div>
+      <div class="field"><label for="rs-date">New Date</label><input class="input" type="date" id="rs-date" required placeholder="Select new date" /></div>
+      <div class="field"><label for="rs-start">Start Time</label><input class="input" type="time" id="rs-start" required placeholder="Select start time" /></div>
     </div>
     <div class="form-row">
-      <div class="field"><label for="rs-end">End Time</label><input class="input" type="time" id="rs-end" required /></div>
+      <div class="field"><label for="rs-end">End Time</label><input class="input" type="time" id="rs-end" required placeholder="Select end time" /></div>
       <div class="field"><label for="rs-note">Note (optional)</label><input class="input" type="text" id="rs-note" maxlength="300" placeholder="Reason for rescheduling" /></div>
     </div>
     <p class="small faint">Reschedule requests require manager approval. Status becomes “Reschedule Requested”.</p>`;
@@ -365,24 +368,31 @@ function openRescheduleRequest(a) {
   body.id = 'rs-form';
 
   const { close } = openModal({ title: `Reschedule Appointment #${a.id}`, body, footer });
+  const btn = footer.querySelector('button[type="submit"]');
   body.addEventListener('submit', async (e) => {
     e.preventDefault();
+    clearFormErrors(body);
+    const dateEl = $('rs-date');
+    const startEl = $('rs-start');
+    const endEl = $('rs-end');
+    if (!dateEl.value) { showFormError(body, 'Please select a new appointment date.', dateEl); return; }
+    if (!startEl.value) { showFormError(body, 'Please select a start time.', startEl); return; }
+    if (!endEl.value || endEl.value <= startEl.value) { showFormError(body, 'End time must be later than start time.', endEl); return; }
     const payload = {
-      appointment_date: $('rs-date').value,
-      start_time: `${$('rs-start').value}:00`,
-      end_time: `${$('rs-end').value}:00`,
+      appointment_date: dateEl.value,
+      start_time: `${startEl.value}:00`,
+      end_time: `${endEl.value}:00`,
     };
-    if (!payload.appointment_date || !payload.start_time || !payload.end_time) {
-      toast('Please fill in date and times.', 'warning'); return;
-    }
-    try {
-      await apiRequest(VERIFIED_ENDPOINTS.appointments.reschedule(a.id), { method: 'PUT', body: payload });
-      close();
-      toast('Reschedule request submitted for manager approval.', 'success');
-      await Promise.all([loadAppointments(), loadDashboard()]);
-    } catch (err) {
-      toast(err?.message || 'Unable to submit reschedule request.', 'error');
-    }
+    await withButtonLoading(btn, 'Sending…', async () => {
+      try {
+        await apiRequest(VERIFIED_ENDPOINTS.appointments.reschedule(a.id), { method: 'PUT', body: payload });
+        close();
+        toast('Reschedule request submitted for manager approval.', 'success');
+        await Promise.all([loadAppointments(), loadDashboard()]);
+      } catch (err) {
+        showFormError(body, err?.message || 'Unable to submit reschedule request.');
+      }
+    });
   });
 }
 
@@ -492,7 +502,9 @@ function showOrderDetails(o) {
 
 $('order-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
+  const form = e.target;
+  clearFormErrors(form);
+  const fd = new FormData(form);
   const payload = {
     product_name: String(fd.get('product_name') || '').trim(),
     quantity: Number(fd.get('quantity')),
@@ -503,22 +515,19 @@ $('order-form')?.addEventListener('submit', async (e) => {
     color: String(fd.get('color') || '').trim(),
     special_requests: String(fd.get('special_requests') || '').trim(),
   };
-  if (!payload.product_name || !Number.isInteger(payload.quantity) || payload.quantity < 1) {
-    toast('Enter a product name and a valid quantity.', 'warning'); return;
-  }
-  const btn = $('order-submit');
-  btn.disabled = true; btn.textContent = 'Submitting…';
-  try {
-    const res = await apiRequest(VERIFIED_ENDPOINTS.orders.create, { method: 'POST', body: payload });
-    toast(res?.message || 'Custom order submitted.', 'success');
-    e.target.reset();
-    await loadOrders();
-    shell.showSection('orders');
-  } catch (err) {
-    toast(err?.message || 'Unable to submit order.', 'error');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Submit Custom Order';
-  }
+  if (!payload.product_name) { showFormError(form, 'Please enter the product name.', $('order-product')); return; }
+  if (!Number.isInteger(payload.quantity) || payload.quantity < 1) { showFormError(form, 'Please enter a quantity of 1 or more.', $('order-quantity')); return; }
+  await withButtonLoading($('order-submit'), 'Submitting…', async () => {
+    try {
+      const res = await apiRequest(VERIFIED_ENDPOINTS.orders.create, { method: 'POST', body: payload });
+      toast(res?.message || 'Custom order submitted successfully.', 'success');
+      form.reset();
+      await loadOrders();
+      shell.showSection('orders');
+    } catch (err) {
+      showFormError(form, err?.message || 'Unable to submit order. Please try again.');
+    }
+  });
 });
 
 /* ==============================
@@ -589,7 +598,9 @@ function renderPaymentOrderOptions() {
 
 $('payment-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const fd = new FormData(e.target);
+  const form = e.target;
+  clearFormErrors(form);
+  const fd = new FormData(form);
   const payload = {
     order_id: Number(fd.get('order_id')),
     amount: String(fd.get('amount') || '').trim(),
@@ -597,21 +608,20 @@ $('payment-form')?.addEventListener('submit', async (e) => {
     payment_type: String(fd.get('payment_type') || '').trim(),
     transaction_reference: String(fd.get('transaction_reference') || '').trim(),
   };
-  if (!payload.order_id || !payload.amount || !payload.payment_method || !payload.payment_type) {
-    toast('Please complete all required payment fields.', 'warning'); return;
-  }
-  const btn = $('payment-submit');
-  btn.disabled = true; btn.textContent = 'Submitting…';
-  try {
-    const res = await apiRequest(VERIFIED_ENDPOINTS.payments.create, { method: 'POST', body: payload });
-    toast(res?.message || 'Payment submitted for verification.', 'success');
-    e.target.reset();
-    await Promise.all([loadPayments(), loadOrders()]);
-  } catch (err) {
-    toast(err?.message || 'Unable to submit payment.', 'error');
-  } finally {
-    btn.disabled = false; btn.textContent = 'Submit Payment';
-  }
+  if (!payload.order_id) { showFormError(form, 'Please select an order.', $('payment-order')); return; }
+  if (!payload.amount || Number(payload.amount) <= 0) { showFormError(form, 'Please enter a valid payment amount.', $('payment-amount')); return; }
+  if (!payload.payment_type) { showFormError(form, 'Please select a payment type.', $('payment-type')); return; }
+  if (!payload.payment_method) { showFormError(form, 'Please select a payment method.', $('payment-method')); return; }
+  await withButtonLoading($('payment-submit'), 'Submitting…', async () => {
+    try {
+      const res = await apiRequest(VERIFIED_ENDPOINTS.payments.create, { method: 'POST', body: payload });
+      toast(res?.message || 'Payment submitted successfully.', 'success');
+      form.reset();
+      await Promise.all([loadPayments(), loadOrders()]);
+    } catch (err) {
+      showFormError(form, err?.message || 'Unable to submit payment. Please try again.');
+    }
+  });
 });
 
 /* ==============================
@@ -625,6 +635,22 @@ const startInput = $('booking-start-time');
 const endInput = $('booking-end-time');
 const purposeInput = $('booking-purpose');
 const bookingMsg = $('booking-message');
+const purposeSuggestionsSelect = $('booking-purpose-suggestions');
+
+function renderPurposeSuggestions(serviceName, selectEl, purposeEl) {
+  if (!selectEl) return;
+  selectEl.replaceChildren();
+  selectEl.appendChild(new Option('Purpose suggestions…', ''));
+  for (const suggestion of purposeSuggestionsForService(serviceName)) {
+    selectEl.appendChild(new Option(suggestion, suggestion));
+  }
+  // Do not clear purposeEl.value: keep whatever the user has already typed.
+}
+
+function selectedServiceName() {
+  const svc = selectedService();
+  return svc ? (svc.service_name || svc.name || '') : '';
+}
 
 function bookingMsg2(text, type = 'info') {
   if (!bookingMsg) return;
@@ -723,9 +749,19 @@ bookingForm?.addEventListener('submit', async (e) => {
   }
 });
 
-serviceSelect?.addEventListener('change', calcEndTime);
+serviceSelect?.addEventListener('change', () => {
+  calcEndTime();
+  renderPurposeSuggestions(selectedServiceName(), purposeSuggestionsSelect, purposeInput);
+});
 startInput?.addEventListener('change', calcEndTime);
+purposeSuggestionsSelect?.addEventListener('change', () => {
+  if (purposeSuggestionsSelect.value) {
+    purposeInput.value = purposeSuggestionsSelect.value;
+    purposeInput.dispatchEvent(new Event('input'));
+  }
+});
 [dateInput, startInput, endInput, purposeInput, $('booking-description')].forEach((n) => n?.addEventListener('input', invalidateAvailability));
+renderPurposeSuggestions(selectedServiceName(), purposeSuggestionsSelect, purposeInput);
 
 /* ==============================
    Profile

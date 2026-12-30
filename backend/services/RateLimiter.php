@@ -10,7 +10,7 @@ namespace App\Services;
  * Uses SHA-256 hashed keys so raw emails or IP addresses are never stored
  * in filenames or logs. No database schema changes required.
  */
-class RateLimiter
+class RateLimiter implements RateLimiterInterface
 {
     private string $storageDir;
 

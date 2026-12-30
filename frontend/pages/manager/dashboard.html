@@ -189,7 +189,10 @@
       <!-- ============ APPOINTMENTS ============ -->
       <section class="cf-section" id="section-appointments">
         <div class="card">
-          <div class="card-header"><div><h3>Appointment Management</h3><div class="card-sub">Approve, reschedule, assign and close appointments</div></div></div>
+          <div class="card-header">
+            <div><h3>Appointment Management</h3><div class="card-sub">Approve, reschedule, assign and close appointments</div></div>
+            <button type="button" class="btn btn-primary btn-sm" id="create-appointment-btn">+ Create Appointment</button>
+          </div>
           <div class="card-body">
             <div class="toolbar mb-3">
               <select class="input" id="appointments-status" aria-label="Filter by status">
@@ -281,12 +284,12 @@
               <form id="record-payment-form" novalidate>
                 <div class="field"><label for="record-order">Order *</label><select class="input" id="record-order" name="order_id" required><option value="">Select an order…</option></select></div>
                 <div class="form-row">
-                  <div class="field"><label for="record-amount">Amount (ETB) *</label><input class="input" type="text" id="record-amount" name="amount" placeholder="0.00" required /></div>
+                  <div class="field"><label for="record-amount">Amount (ETB) *</label><input class="input" type="text" id="record-amount" name="amount" placeholder="Enter the payment amount" required /></div>
                   <div class="field"><label for="record-type">Payment Type *</label><select class="input" id="record-type" name="payment_type" required><option value="">Select…</option><option value="DEPOSIT">Deposit</option><option value="PARTIAL">Partial</option><option value="FINAL">Final</option></select></div>
                 </div>
                 <div class="form-row">
                   <div class="field"><label for="record-method">Method *</label><select class="input" id="record-method" name="payment_method" required><option value="">Select…</option><option value="CASH">Cash</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="TELEBIRR">Telebirr</option><option value="OTHER">Other</option></select></div>
-                  <div class="field"><label for="record-notes">Notes</label><input class="input" type="text" id="record-notes" name="notes" maxlength="5000" placeholder="Optional note" /></div>
+                  <div class="field"><label for="record-notes">Notes</label><input class="input" type="text" id="record-notes" name="notes" maxlength="5000" placeholder="Enter the transaction reference" /></div>
                 </div>
                 <button type="submit" class="btn btn-primary" id="record-payment-submit">Record Payment</button>
               </form>
@@ -334,8 +337,8 @@
           <div class="card-body flush">
             <div class="table-wrap" style="border:none;border-radius:0;">
               <table class="data-table">
-                <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Orders</th><th>Total Paid</th><th>Status</th></tr></thead>
-                <tbody id="customers-tbody"><tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
+                <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Orders</th><th>Total Paid</th><th>Status</th><th>Joined</th></tr></thead>
+                <tbody id="customers-tbody"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
               </table>
             </div>
           </div>

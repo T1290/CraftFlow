@@ -11,6 +11,7 @@ import {
   statusBadge, statusLabel, todayLocalISO, isTerminalAppointment,
 } from '../core/utils.js';
 import { openModal, confirmAction, toast } from '../ui/overlays.js';
+import { withButtonLoading } from '../ui/form-feedback.js';
 
 const SECTIONS = {
   overview: { title: 'Overview', subtitle: 'Your assigned workshop work' },
@@ -338,7 +339,7 @@ function renderTasksTable() {
       const b = el('button', `btn ${ns === 'completed' ? 'btn-success' : 'btn-primary'} btn-sm`,
         ns === 'completed' ? 'Complete' : 'Start');
       b.type = 'button';
-      b.addEventListener('click', () => updateTaskStatus(t, ns));
+      b.addEventListener('click', () => updateTaskStatus(t, ns, b));
       actions.appendChild(b);
     });
     tr.appendChild(actions);
@@ -346,17 +347,19 @@ function renderTasksTable() {
   });
 }
 
-async function updateTaskStatus(t, newStatus) {
+async function updateTaskStatus(t, newStatus, btn = null) {
   const payload = { task_status: newStatus };
   if (newStatus === 'completed') payload.progress_percentage = 100;
   if (newStatus === 'in_progress' && Number(t.progress_percentage) === 0) payload.progress_percentage = 10;
-  try {
-    await apiRequest(VERIFIED_ENDPOINTS.tasks.update(t.task_id), { method: 'PUT', body: payload });
-    toast(`Task #${t.task_id} marked ${TASK_STATUS_LABEL[newStatus] || newStatus}.`, 'success');
-    await loadTasks();
-  } catch (err) {
-    toast(err?.message || 'Unable to update task.', 'error');
-  }
+  await withButtonLoading(btn, 'Updating…', async () => {
+    try {
+      await apiRequest(VERIFIED_ENDPOINTS.tasks.update(t.task_id), { method: 'PUT', body: payload });
+      toast(`Task #${t.task_id} marked ${TASK_STATUS_LABEL[newStatus] || newStatus}.`, 'success');
+      await loadTasks();
+    } catch (err) {
+      toast(err?.message || 'Unable to update task.', 'error');
+    }
+  });
 }
 
 function showTaskDetails(t) {

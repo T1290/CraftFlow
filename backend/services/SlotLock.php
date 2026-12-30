@@ -20,7 +20,7 @@ namespace App\Services;
  * Locks are per-process file handles; they are always released in finally
  * blocks, including on exceptions and timeouts.
  */
-class SlotLock
+class SlotLock implements SlotLockInterface
 {
     private string $storageDir;
     private int $timeoutMs;

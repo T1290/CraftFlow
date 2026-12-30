@@ -8,11 +8,19 @@ import { escapeHtml } from '../core/utils.js';
 let toastRegion = null;
 
 function ensureToastRegion() {
-  if (toastRegion) return toastRegion;
-  toastRegion = document.createElement('div');
-  toastRegion.className = 'toast-region';
-  toastRegion.setAttribute('aria-live', 'polite');
-  document.body.appendChild(toastRegion);
+  // Native <dialog>.showModal() renders in the browser's top layer above body,
+  // so attach the toast container to the active modal when one is open.
+  const openDialogs = Array.from(document.querySelectorAll('dialog[open]'));
+  const host = openDialogs.length ? openDialogs[openDialogs.length - 1] : document.body;
+
+  if (!toastRegion) {
+    toastRegion = document.createElement('div');
+    toastRegion.className = 'toast-region';
+    toastRegion.setAttribute('aria-live', 'polite');
+  }
+  if (toastRegion.parentElement !== host) {
+    host.appendChild(toastRegion);
+  }
   return toastRegion;
 }
 
@@ -32,6 +40,8 @@ export function toast(message, type = 'info', durationMs = 4200) {
 }
 
 /* ---------------- Generic modal ---------------- */
+
+let modalFormSeq = 0;
 
 /**
  * Build a styled modal dialog.
@@ -71,9 +81,24 @@ export function openModal({ title = '', sub = '', wide = false, body = '', foote
     dialog.appendChild(footerEl);
   }
 
+  // If the modal body is a <form> and footer has submit buttons outside it,
+  // associate them via the HTML `form` attribute so clicking Submit works.
+  if (body instanceof HTMLFormElement && footerEl) {
+    const submitBtns = footerEl.querySelectorAll('button[type="submit"], input[type="submit"]');
+    if (submitBtns.length > 0) {
+      if (!body.id) body.id = `cf-modal-form-${++modalFormSeq}`;
+      submitBtns.forEach((btn) => {
+        if (!btn.hasAttribute('form')) btn.setAttribute('form', body.id);
+      });
+    }
+  }
+
   const close = () => dialog.close();
   closeBtn.addEventListener('click', close);
   dialog.addEventListener('close', () => {
+    if (toastRegion && dialog.contains(toastRegion)) {
+      document.body.appendChild(toastRegion);
+    }
     dialog.remove();
     onClose?.();
   });

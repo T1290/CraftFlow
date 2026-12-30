@@ -9,6 +9,9 @@ storage/logs/*.log
 # Local integration test credentials
 .env.testing
 
+# Staging environment credentials (never commit)
+.env.staging
+
 # PHPUnit cache
 .phpunit.cache/
 
@@ -20,3 +23,5 @@ storage/logs/*.log
 
 # Local development logs
 *.log
+# Node.js dependencies
+node_modules/

@@ -33,11 +33,14 @@ class AppointmentValidator
         $assignedUserId = $request->getInput('assigned_user_id');
 
         // Required fields
-        if (!$customerId || !is_numeric($customerId)) {
-            $this->errors['customer_id'][] = 'Customer ID is required and must be numeric';
+        if (!$customerId || !is_numeric($customerId) || (int) $customerId <= 0) {
+            $this->errors['customer_id'][] = 'Please select a valid customer';
         }
-        if (!$serviceId || !is_numeric($serviceId)) {
-            $this->errors['service_id'][] = 'Service ID is required and must be numeric';
+        if (!$serviceId || !is_numeric($serviceId) || (int) $serviceId <= 0) {
+            $this->errors['service_id'][] = 'Please select a valid service';
+        }
+        if ($assignedUserId !== null && $assignedUserId !== '' && (!is_numeric($assignedUserId) || (int) $assignedUserId <= 0)) {
+            $this->errors['assigned_user_id'][] = 'Invalid worker ID';
         }
         if (!$appointmentDate) {
             $this->errors['appointment_date'][] = 'Appointment date is required';

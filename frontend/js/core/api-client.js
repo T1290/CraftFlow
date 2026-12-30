@@ -3,7 +3,17 @@
 // (pages/, pages/customer/, ...) resolves the same backend front controller.
 
 function resolveApiBase() {
-  // frontend/js/core/api-client.js -> project root is three levels up.
+  // Allow explicit configuration for decoupled Render Static Site deployments.
+  if (typeof window !== 'undefined' && typeof window.CRAFTFLOW_API_BASE === 'string' && window.CRAFTFLOW_API_BASE.trim()) {
+    return window.CRAFTFLOW_API_BASE.trim().replace(/\/$/, '');
+  }
+  if (typeof document !== 'undefined') {
+    const meta = document.querySelector('meta[name="craftflow-api-base"]')?.getAttribute('content');
+    if (meta && meta.trim()) {
+      return meta.trim().replace(/\/$/, '');
+    }
+  }
+  // Local / same-origin fallback: frontend/js/core/api-client.js -> project root is three levels up.
   const base = new URL('../../../backend/index.php/api/', import.meta.url);
   return base.toString().replace(/\/$/, '');
 }

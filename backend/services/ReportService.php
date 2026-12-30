@@ -43,11 +43,13 @@ class ReportService
             'SELECT order_status, COUNT(*) FROM orders GROUP BY order_status'
         );
 
+        $endExclusive = (new \DateTime($to))->modify('+1 day')->format('Y-m-d');
+
         $inRange = $this->db->fetchAssociative(
             'SELECT COUNT(*) AS cnt, COALESCE(SUM(agreed_price), 0) AS priced_total
              FROM orders
-             WHERE created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)',
-            [$from, $to]
+             WHERE created_at >= ? AND created_at < ?',
+            [$from, $endExclusive]
         );
 
         $outstanding = $this->db->fetchAssociative(
@@ -69,12 +71,14 @@ class ReportService
     private function revenueStats(string $from, string $to): array
     {
         // payments = money actually received (manager records + approved submissions).
+        $endExclusive = (new \DateTime($to))->modify('+1 day')->format('Y-m-d');
+
         $rows = $this->db->fetchAllAssociative(
             "SELECT payment_type, COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total
              FROM payments
-             WHERE payment_date >= ? AND payment_date < DATE_ADD(?, INTERVAL 1 DAY)
+             WHERE payment_date >= ? AND payment_date < ?
              GROUP BY payment_type",
-            [$from, $to]
+            [$from, $endExclusive]
         );
 
         $byType = [];
@@ -128,14 +132,16 @@ class ReportService
              FROM materials'
         );
 
+        $endExclusive = (new \DateTime($to))->modify('+1 day')->format('Y-m-d');
+
         $movement = $this->db->fetchAssociative(
             "SELECT
                 COALESCE(SUM(CASE WHEN transaction_type = 'STOCK_IN' THEN quantity ELSE 0 END), 0) AS stock_in,
                 COALESCE(SUM(CASE WHEN transaction_type = 'STOCK_OUT' THEN quantity ELSE 0 END), 0) AS stock_out,
                 COUNT(*) AS transactions
              FROM stock_transactions
-             WHERE transaction_date >= ? AND transaction_date < DATE_ADD(?, INTERVAL 1 DAY)",
-            [$from, $to]
+             WHERE transaction_date >= ? AND transaction_date < ?",
+            [$from, $endExclusive]
         );
 
         return [

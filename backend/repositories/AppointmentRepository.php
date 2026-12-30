@@ -214,7 +214,7 @@ class AppointmentRepository
         $sql = "SELECT COUNT(*) as cnt FROM appointments
             WHERE assigned_user_id = ?
             AND appointment_date = ?
-            AND status = 'CONFIRMED'
+            AND status IN ('PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED')
             AND start_time < ?
             AND end_time > ?";
 
@@ -240,7 +240,7 @@ class AppointmentRepository
     ): bool {
         $sql = "SELECT COUNT(*) as cnt FROM appointments
             WHERE appointment_date = ?
-            AND status = 'CONFIRMED'
+            AND status IN ('PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED')
             AND start_time < ?
             AND end_time > ?";
 

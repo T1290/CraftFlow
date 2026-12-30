@@ -1,864 +1,304 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WORKSHOP | Customer Dashboard</title>
-  <link rel="stylesheet" href="../../assets/css/manager.css?v=20261230">
-    <link rel="stylesheet" href="../../assets/css/customer.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CraftFlow | Customer Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../assets/css/tokens.css" />
+  <link rel="stylesheet" href="../../assets/css/base.css" />
+  <link rel="stylesheet" href="../../assets/css/layout.css" />
+  <link rel="stylesheet" href="../../assets/css/roles/customer.css" />
 </head>
-<body>
-
-    <div class="mgr-shell" data-role="customer" data-api-base="../../../backend/index.php/api">
-
-        <!-- SIDEBAR -->
-        <aside class="mgr-sidebar" aria-label="Customer Navigation">
-
-<div class="mgr-brand">
-    <h1>WORKSHOP</h1>
-    <p>Customer Dashboard</p>
-
-    <button
-        type="button"
-        class="mgr-sidebar-toggle"
-        id="customer-sidebar-toggle"
-        aria-label="Collapse sidebar"
-        title="Collapse sidebar"
-    >
-        �
-    </button>
-</div>
-
-            <nav class="mgr-nav" id="customer-nav">
-
-                <button type="button"
-                    class="mgr-nav-item active"
-                    data-section="overview">
-                    Overview
-                </button>
-
-                <button type="button"
-                    class="mgr-nav-item"
-                    data-section="booking">
-                    Book Appointment
-                </button>
-
-                <button type="button"
-                    class="mgr-nav-item"
-                    data-section="appointments">
-                    My Appointments
-                </button>
-
-                <button type="button"
-                    class="mgr-nav-item"
-                    data-section="history">
-                    Appointment History
-                </button>
-                <button type="button"
-    class="mgr-nav-item"
-    data-section="orders">
-    My Orders
-</button>
-
-<button type="button"
-    class="mgr-nav-item"
-    data-section="payments">
-    My Payments
-</button>
-
-                <button type="button"
-                    class="mgr-nav-item"
-                    data-section="profile"
-                    id="customer-nav-profile">
-                    My Profile
-                </button>
-
-            </nav>
-
-            <div class="mgr-sidebar-footer">
-                <span class="mgr-role-badge">CUSTOMER</span>
-
-                <button type="button"
-                    class="mgr-btn mgr-btn-ghost"
-                    id="customer-logout-btn">
-                    Sign Out
-                </button>
-            </div>
-
-        </aside>
-
-        <!-- MAIN CONTENT -->
-        <div class="mgr-main">
-
-            <!-- TOPBAR -->
-            <header class="mgr-topbar">
-
-                <div class="mgr-topbar-left">
-
-                    <button type="button"
-                        class="mgr-menu-btn"
-                        id="customer-menu-btn"
-                        aria-label="Toggle menu">
-                        Menu
-                    </button>
-
-                    <div>
-                        <h2 id="customer-page-title">Overview</h2>
-                        <p class="mgr-subtitle">Live status and updates</p>
-                    </div>
-
-                </div>
-
-                <div class="mgr-topbar-actions">
-
-                    <div class="mgr-account-info">
-                        <span id="customer-user-name">Customer</span>
-                    </div>
-
-                    <button type="button"
-                        class="mgr-btn mgr-btn-outline"
-                        id="customer-refresh-btn">
-                        Refresh
-                    </button>
-
-                </div>
-
-            </header>
-
-            <!-- STATUS MESSAGE -->
-            <div class="mgr-banner hidden"
-                id="customer-status-banner"
-                role="status"
-                aria-live="polite">
-            </div>
-
-            <main class="mgr-content">
-
-                <!-- OVERVIEW -->
-                <section class="mgr-section active" id="section-overview">
-
-                    <div class="mgr-kpi-grid cust-kpi-grid">
-
-                        <article class="mgr-kpi-card cust-card-accent">
-                            <span class="cust-label">Pending</span>
-                            <strong id="customer-pending-count">--</strong>
-                            <small class="cust-hint">Awaiting review</small>
-                        </article>
-
-                        <article class="mgr-kpi-card">
-                            <span class="cust-label">Confirmed</span>
-                            <strong id="customer-confirmed-count">--</strong>
-                            <small class="cust-hint">Ready to start</small>
-                        </article>
-
-                        <article class="mgr-kpi-card">
-                            <span class="cust-label">Completed</span>
-                            <strong id="customer-completed-count">--</strong>
-                            <small class="cust-hint">Finished orders</small>
-                        </article>
-
-                        <article class="mgr-kpi-card">
-                            <span class="cust-label">Cancelled</span>
-                            <strong id="customer-cancelled-count">--</strong>
-                            <small class="cust-hint">No current issues</small>
-                        </article>
-
-                    </div>
-
-                    <!-- NEXT APPOINTMENT -->
-                    <section class="mgr-card cust-appointment-card">
-
-                        <div class="mgr-card-header">
-                            <h3>Next Appointment</h3>
-                        </div>
-
-                        <div id="customer-next-appointment">
-                            <p>No upcoming appointment information available.</p>
-                            <small class="cust-hint">Book an appointment to consult with a craftsman.</small>
-                        </div>
-
-                    </section>
-
-                    <!-- QUICK ACTION -->
-                    <div class="cust-quick-action">
-                        <button type="button"
-                            class="mgr-btn mgr-btn-primary cust-cta-btn"
-                            id="customer-quick-book-btn"
-                            data-go-section="booking">
-                            Book Appointment
-                        </button>
-                    </div>
-
-                </section>
-
-                <!-- BOOK APPOINTMENT -->
-                <section class="mgr-section" id="section-booking">
-
-                    <section class="mgr-card cust-panel-card">
-
-                        <div class="mgr-card-header">
-                            <h3>Request an Appointment</h3>
-                        </div>
-
-                        <form id="customer-booking-form">
-
-                            <div class="mgr-form-grid">
-
-                                <div class="mgr-form-group">
-                                    <label for="booking-service">Service</label>
-                                    <select
-                                        id="booking-service"
-                                        name="service_id"
-                                        class="mgr-select"
-                                        required>
-                                        <option value="">Select a service</option>
-                                    </select>
-                                    <p class="form-helper">
-                                        Select the service that best matches your custom order or repair request.
-                                    </p>
-                                </div>
-
-                                <div class="mgr-form-group">
-                                    <label for="booking-date">Appointment Date</label>
-                                    <input
-                                        type="date"
-                                        id="booking-date"
-                                        name="appointment_date"
-                                        class="mgr-input"
-                                        required>
-                                </div>
-
-                                <div class="mgr-form-group">
-                                    <label for="booking-start-time">Start Time</label>
-                                    <input
-                                        type="time"
-                                        id="booking-start-time"
-                                        name="start_time"
-                                        class="mgr-input"
-                                        required>
-                                </div>
-
-                                <div class="mgr-form-group">
-                                    <label for="booking-end-time">End Time</label>
-                                    <input
-                                        type="time"
-                                        id="booking-end-time"
-                                        name="end_time"
-                                        class="mgr-input"
-                                        required>
-                                    <p class="form-helper">
-                                        Workshop hours: Mon-Sat, 08:30-17:30. Most consultations take 30-60 minutes.
-                                    </p>
-                                </div>
-
-                                <div class="mgr-form-group cust-span-full">
-                                    <label for="booking-purpose">Purpose</label>
-                                    <input
-                                        type="text"
-                                        id="booking-purpose"
-                                        name="purpose"
-                                        class="mgr-input"
-                                        maxlength="200"
-                                        required
-                                        placeholder="e.g., Custom oak dining table sizing">
-                                </div>
-
-                                <div class="mgr-form-group cust-span-full">
-                                    <label for="booking-description">Description</label>
-                                    <textarea
-                                        id="booking-description"
-                                        name="description"
-                                        class="mgr-input cust-textarea"
-                                        rows="4"
-                                        placeholder="Dimensions, preferred wood or fabric finish, and reference notes..."></textarea>
-                                </div>
-
-                            </div>
-
-                            <div class="mgr-form-actions">
-
-                                <button type="button"
-                                    class="mgr-btn mgr-btn-outline"
-                                    id="check-availability-btn">
-                                    Check Availability
-                                </button>
-
-                                <button type="submit"
-                                    class="mgr-btn mgr-btn-primary"
-                                    id="submit-booking-btn">
-                                    Submit Request
-                                </button>
-
-                            </div>
-
-                            <div id="booking-availability-result"
-                                role="status"
-                                aria-live="polite">
-                                Select a service, date, and time, then click Check Availability.
-                            </div>
-
-                        </form>
-
-                    </section>
-
-                </section>
-
-                <!-- MY APPOINTMENTS -->
-                <section class="mgr-section" id="section-appointments">
-
-                    <section class="mgr-card cust-panel-card">
-
-                        <div class="mgr-card-header">
-                            <h3>My Appointments</h3>
-                        </div>
-
-                        <div class="mgr-table-wrap">
-
-                            <table class="mgr-table">
-
-<thead>
-    <tr>
-        <th>Service</th>
-        <th>Date</th>
-        <th>Purpose</th>
-        <th>Status</th>
-        <th>Actions</th>
-    </tr>
-</thead>
-
-                                <tbody id="customer-appointments-tbody">
-                                    <tr>
-                                        <td colspan="6" class="mgr-empty">
-                                            No appointments loaded.
-                                        </td>
-                                    </tr>
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </section>
-
-                </section>
-
-                <!-- APPOINTMENT HISTORY -->
-                <section class="mgr-section" id="section-history">
-
-
-                    <section class="mgr-card cust-panel-card">
-
-                        <div class="mgr-card-header">
-                            <h3>Appointment History</h3>
-                        </div>
-
-                        <div class="mgr-table-wrap">
-
-                            <table class="mgr-table">
-
-<thead>
-    <tr>
-        <th>Service</th>
-        <th>Date</th>
-        <th>Purpose</th>
-        <th>Status</th>
-        <th>Actions</th>
-    </tr>
-</thead>
-
-                                <tbody id="customer-history-tbody">
-                                    <tr>
-                                        <td colspan="5" class="mgr-empty">
-                                            No appointment history loaded.
-                                        </td>
-                                    </tr>
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </section>
-
-                </section>
-
-<!-- MY ORDERS -->
-<section class="mgr-section" id="section-orders">
-
-    <!-- CREATE CUSTOM ORDER -->
-    <section class="mgr-card cust-panel-card">
-
-        <div class="mgr-card-header">
-            <h3>Request a Custom Order</h3>
-        </div>
-
-        <form id="customer-order-form">
-
-            <div class="mgr-form-group">
-                <label for="customer-order-product">Product Name</label>
-                <input
-                    type="text"
-                    id="customer-order-product"
-                    name="product_name"
-                    class="mgr-input"
-                    maxlength="100"
-                    placeholder="e.g. Custom wooden table"
-                    required>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-quantity">Quantity</label>
-                <input
-                    type="number"
-                    id="customer-order-quantity"
-                    name="quantity"
-                    class="mgr-input"
-                    min="1"
-                    step="1"
-                    value="1"
-                    required>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-description">Order Description</label>
-                <textarea
-                    id="customer-order-description"
-                    name="order_description"
-                    class="mgr-input"
-                    rows="3"
-                    placeholder="Describe what you want..."></textarea>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-design">Design Details</label>
-                <textarea
-                    id="customer-order-design"
-                    name="design_details"
-                    class="mgr-input"
-                    rows="3"
-                    placeholder="Describe the preferred design..."></textarea>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-dimensions">Dimensions</label>
-                <input
-                    type="text"
-                    id="customer-order-dimensions"
-                    name="dimensions"
-                    class="mgr-input"
-                    placeholder="e.g. 120cm × 60cm">
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-materials">Material Requirements</label>
-                <textarea
-                    id="customer-order-materials"
-                    name="material_requirements"
-                    class="mgr-input"
-                    rows="2"
-                    placeholder="Preferred materials..."></textarea>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-color">Preferred Color</label>
-                <input
-                    type="text"
-                    id="customer-order-color"
-                    name="color"
-                    class="mgr-input"
-                    placeholder="e.g. Natural wood">
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-order-special">Special Requests</label>
-                <textarea
-                    id="customer-order-special"
-                    name="special_requests"
-                    class="mgr-input"
-                    rows="2"
-                    placeholder="Any additional requirements..."></textarea>
-            </div>
-
-            <button
-                type="submit"
-                class="mgr-btn mgr-btn-primary"
-                id="customer-order-submit">
-                Submit Custom Order
-            </button>
-
-            <p id="customer-order-message" role="status"></p>
-
-        </form>
-
-    </section>
-
-    <!-- CUSTOMER ORDER LIST -->
-    <section class="mgr-card cust-panel-card">
-
-        <div class="mgr-card-header">
-            <h3>My Orders</h3>
-        </div>
-
-        <div class="mgr-table-wrap">
-
-            <table class="mgr-table">
-
-                <thead>
-                    <tr>
-                        <th>Order ID</th>
-                        <th>Product</th>
-                        <th>Quantity</th>
-                        <th>Agreed Price</th>
-                        <th>Amount Paid</th>
-                        <th>Balance</th>
-                        <th>Order Status</th>
-                    </tr>
-                </thead>
-
-                <tbody id="customer-orders-tbody">
-                    <tr>
-                        <td colspan="7" class="mgr-empty">
-                            No orders loaded.
-                        </td>
-                    </tr>
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </section>
-
-</section>
-
-<!-- MY PAYMENTS -->
-<section class="mgr-section" id="section-payments">
-
-    <section class="mgr-card cust-panel-card">
-
-        <div class="mgr-card-header">
-            <h3>Submit a Payment</h3>
-        </div>
-
-        <form id="customer-payment-form">
-
-            <div class="mgr-form-group">
-                <label for="customer-payment-order">Select Order</label>
-                <select
-                    id="customer-payment-order"
-                    name="order_id"
-                    class="mgr-input"
-                    required>
-                    <option value="">Select an order</option>
-                </select>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-payment-amount">Payment Amount</label>
-                <input
-                    type="number"
-                    id="customer-payment-amount"
-                    name="amount"
-                    class="mgr-input"
-                    min="0.01"
-                    step="0.01"
-                    placeholder="Enter amount"
-                    required>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-payment-type">Payment Type</label>
-                <select
-                    id="customer-payment-type"
-                    name="payment_type"
-                    class="mgr-input"
-                    required>
-                    <option value="">Select payment type</option>
-                    <option value="DEPOSIT">Deposit</option>
-                    <option value="PARTIAL">Partial Payment</option>
-                    <option value="FINAL">Final Payment</option>
-                </select>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-payment-method">Payment Method</label>
-                <select
-                    id="customer-payment-method"
-                    name="payment_method"
-                    class="mgr-input"
-                    required>
-                    <option value="">Select payment method</option>
-                    <option value="CASH">Cash</option>
-                    <option value="BANK_TRANSFER">Bank Transfer</option>
-                    <option value="TELEBIRR">Telebirr</option>
-                    <option value="OTHER">Other</option>
-                </select>
-            </div>
-
-            <div class="mgr-form-group">
-                <label for="customer-payment-reference">
-                    Transaction Reference
-                </label>
-                <input
-                    type="text"
-                    id="customer-payment-reference"
-                    name="transaction_reference"
-                    class="mgr-input"
-                    maxlength="120"
-                    placeholder="Enter transaction reference if available">
-            </div>
-
-            <button
-                type="submit"
-                class="mgr-btn mgr-btn-primary"
-                id="customer-payment-submit">
-                Submit Payment
-            </button>
-
-            <p id="customer-payment-message" role="status"></p>
-
-            <small>
-                Submitted payments remain pending until verified by the manager.
-            </small>
-
-        </form>
-
-    </section>
-
-    <section class="mgr-card cust-panel-card">
-
-        <div class="mgr-card-header">
-            <h3>My Payment History</h3>
-        </div>
-
-        <div class="mgr-table-wrap">
-            <table class="mgr-table">
-
-                <thead>
-                    <tr>
-                        <th>Submission ID</th>
-                        <th>Order</th>
-                        <th>Amount</th>
-                        <th>Method</th>
-                        <th>Type</th>
-                        <th>Status</th>
-                        <th>Submitted Date</th>
-                    </tr>
-                </thead>
-
-                <tbody id="customer-payments-tbody">
-                    <tr>
-                        <td colspan="7" class="mgr-empty">
-                            No payment submissions loaded.
-                        </td>
-                    </tr>
-                </tbody>
-
-            </table>
-        </div>
-
-    </section>
-
-</section>
-
-                <!-- PROFILE -->
-                <section class="mgr-section" id="section-profile">
-                    <div class="profile-card">
-                        <div class="profile-avatar">C</div>
-                        <div class="profile-info">
-                            <h3 class="profile-name" id="customer-profile-name">--</h3>
-                            <span class="profile-role-badge" id="customer-profile-role">CUSTOMER</span>
-                            <p class="profile-handle" id="customer-profile-username">--</p>
-                        </div>
-                        <button class="profile-edit-btn" id="customer-edit-profile-btn">Edit Profile</button>
-                    </div>
-                </section>
-
-                <!-- Profile Modal -->
-                <dialog class="profile-modal" id="customer-profile-modal">
-                    <div class="profile-modal-content">
-                        <button class="profile-modal-close" id="customer-profile-modal-close">×</button>
-                        <h3>Account Details</h3>
-                        <div class="profile-modal-form">
-                            <label for="customer-profile-name">Full Name</label>
-                            <input type="text" id="customer-profile-name-input" class="mgr-input" readonly>
-                            <label for="customer-profile-username">Username</label>
-                            <input type="text" id="customer-profile-username-input" class="mgr-input" readonly>
-                            <label for="customer-profile-email">Email Address</label>
-                            <input type="email" id="customer-profile-email-input" class="mgr-input" readonly>
-                            <label for="customer-profile-phone">Phone Number</label>
-                            <input type="tel" id="customer-profile-phone-input" class="mgr-input" readonly>
-                            <label for="customer-profile-role">Role</label>
-                            <input type="text" id="customer-profile-role-input" class="mgr-input" readonly value="CUSTOMER">
-                        </div>
-                       <div class="profile-modal-form">
-                        <h4>Change Password</h4>
-
-<label for="customer-profile-current-password">Current Password</label>
-<div class="profile-password-wrapper">
-    <input
-        type="password"
-        id="customer-profile-current-password"
-        class="mgr-input"
-        autocomplete="current-password">
-    <button
-        type="button"
-        class="profile-password-toggle"
-        id="customer-profile-current-password-toggle"
-        aria-label="Show current password"
-        aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
-            <circle cx="12" cy="12" r="3"/>
-        </svg>
-    </button>
-</div>
-
-<label for="customer-profile-new-password">New Password</label>
-<div class="profile-password-wrapper">
-    <input
-        type="password"
-        id="customer-profile-new-password"
-        class="mgr-input"
-        minlength="6"
-        autocomplete="new-password">
-    <button
-        type="button"
-        class="profile-password-toggle"
-        id="customer-profile-new-password-toggle"
-        aria-label="Show new password"
-        aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
-            <circle cx="12" cy="12" r="3"/>
-        </svg>
-    </button>
-</div>
-
-<label for="customer-profile-confirm-password">Confirm New Password</label>
-<div class="profile-password-wrapper">
-    <input
-        type="password"
-        id="customer-profile-confirm-password"
-        class="mgr-input"
-        minlength="6"
-        autocomplete="new-password">
-    <button
-        type="button"
-        class="profile-password-toggle"
-        id="customer-profile-confirm-password-toggle"
-        aria-label="Show confirmation password"
-        aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
-            <circle cx="12" cy="12" r="3"/>
-        </svg>
-    </button>
-</div>
-<div class="profile-modal-actions">
-    <button
-        type="button"
-        class="mgr-btn mgr-btn-ghost"
-        id="customer-profile-modal-cancel">
-        Cancel
-    </button>
-
-    <button
-        type="button"
-        class="mgr-btn mgr-btn-primary"
-        id="customer-profile-modal-save">
-        Save Changes
-    </button>
-</div>
-                    </div>
-                </dialog>
-
-                </section>
-                <!-- Customer Appointment Details Modal -->
-<dialog class="profile-modal" id="customer-appointment-details-modal">
-    <div class="profile-modal-content">
-
-        <button
-            type="button"
-            class="profile-modal-close"
-            id="customer-appointment-details-close"
-            aria-label="Close appointment details">
-            &times;
+<body data-role="customer">
+
+<div class="shell">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar" aria-label="Customer navigation">
+    <div class="sidebar-head">
+      <a class="brand" href="../index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+        </span>
+        <span class="brand-text">CraftFlow<small>Spellseeker</small></span>
+      </a>
+      <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button>
+    </div>
+
+    <nav class="sidebar-nav" id="sidebar-nav">
+      <div class="sidebar-label">Menu</div>
+      <button type="button" class="nav-item active" data-section="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span class="label">Overview</span>
+      </button>
+      <button type="button" class="nav-item" data-section="booking">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span class="label">Book Appointment</span>
+      </button>
+      <button type="button" class="nav-item" data-section="appointments">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>
+        <span class="label">My Appointments</span>
+      </button>
+      <button type="button" class="nav-item" data-section="orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        <span class="label">My Orders</span>
+      </button>
+      <button type="button" class="nav-item" data-section="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+        <span class="label">Appointment History</span>
+      </button>
+      <button type="button" class="nav-item" data-section="payments">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+        <span class="label">Payments</span>
+      </button>
+      <div class="sidebar-label">Account</div>
+      <button type="button" class="nav-item" data-section="profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        <span class="label">My Profile</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <span class="avatar" data-user-initials aria-hidden="true">?</span>
+      <div class="sidebar-user">
+        <div class="u-name" data-user-name>Customer</div>
+        <div class="u-role" data-user-role>CUSTOMER</div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="logout-btn" title="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>
+        <span>Sign Out</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="btn btn-secondary btn-sm menu-btn" id="menu-btn" aria-label="Open menu">☰ Menu</button>
+      <div class="topbar-title">
+        <h1 id="page-title">Overview</h1>
+        <p id="page-subtitle">Your workshop activity at a glance</p>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-secondary btn-sm notif-btn" id="notif-btn" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
         </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="profile-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+          <span data-user-name>Profile</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="refresh-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          Refresh
+        </button>
+      </div>
+    </header>
 
-        <h3>Appointment Details</h3>
+    <main class="content">
+      <div class="status-banner hidden" id="status-banner" role="status"></div>
 
-        <div class="profile-modal-form">
-
-            <label>
-                Appointment ID
-                <input type="text" id="detail-appointment-id" readonly>
-            </label>
-
-            <label>
-                Service
-                <input type="text" id="detail-appointment-service" readonly>
-            </label>
-
-            <label>
-                Appointment Date
-                <input type="text" id="detail-appointment-date" readonly>
-            </label>
-
-            <label>
-                Start Time
-                <input type="text" id="detail-appointment-start" readonly>
-            </label>
-
-            <label>
-                End Time
-                <input type="text" id="detail-appointment-end" readonly>
-            </label>
-
-            <label>
-                Purpose
-                <textarea id="detail-appointment-purpose" class="mgr-input" rows="3" readonly></textarea>
-            </label>
-
-            <label>
-                Description
-                <textarea id="detail-appointment-description" class="mgr-input" rows="3" readonly></textarea>
-            </label>
-
-            <label>
-                Status
-                <input type="text" id="detail-appointment-status" readonly>
-            </label>
-
-            <label>
-                Manager Notes
-                <textarea id="detail-appointment-manager-notes" class="mgr-input" rows="3" readonly></textarea>
-            </label>
-
+      <!-- ============ OVERVIEW ============ -->
+      <section class="cf-section active" id="section-overview">
+        <div class="grid-kpi mb-4">
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><div class="kpi-label">Pending</div><div class="kpi-value" id="stat-pending">0</div><div class="kpi-sub">Awaiting review</div></div></div>
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="kpi-label">Confirmed</div><div class="kpi-value" id="stat-confirmed">0</div><div class="kpi-sub">Upcoming visits</div></div></div>
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg></span><div><div class="kpi-label">Completed</div><div class="kpi-value" id="stat-completed">0</div><div class="kpi-sub">Finished visits</div></div></div>
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></span><div><div class="kpi-label">Cancelled</div><div class="kpi-value" id="stat-cancelled">0</div><div class="kpi-sub">Past requests</div></div></div>
         </div>
 
-        <div class="profile-modal-actions">
-            <button
-                type="button"
-                class="mgr-btn mgr-btn-primary"
-                id="customer-appointment-details-close-btn">
-                Close
-            </button>
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>Recent Orders</h3><div class="card-sub">Your latest custom orders</div></div>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto="orders">View all</button>
+            </div>
+            <div class="card-body flush"><div id="recent-orders" style="padding:8px 0;"></div></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h3>Next Appointment</h3><div class="card-sub">Your upcoming visit</div></div>
+              <button type="button" class="btn btn-ghost btn-sm" data-goto="booking">Book</button>
+            </div>
+            <div class="card-body" id="next-appointment"><p class="muted small">Loading…</p></div>
+          </div>
         </div>
+      </section>
 
-    </div>
-</dialog>
-            </main>
-
+      <!-- ============ BOOKING ============ -->
+      <section class="cf-section" id="section-booking">
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>Request an Appointment</h3><div class="card-sub">Consultations, measurements and workshop visits</div></div></div>
+            <div class="card-body">
+              <form id="booking-form" novalidate>
+                <div class="field">
+                  <label for="booking-service">Service *</label>
+                  <select class="input" id="booking-service" required><option value="">Loading services…</option></select>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label for="booking-date">Date *</label><input class="input" type="date" id="booking-date" required /></div>
+                  <div class="field"><label for="booking-purpose">Purpose *</label><input class="input" type="text" id="booking-purpose" maxlength="200" placeholder="e.g. Measurement for dining table" required /></div>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label for="booking-start-time">Start Time *</label><input class="input" type="time" id="booking-start-time" required /></div>
+                  <div class="field"><label for="booking-end-time">End Time *</label><input class="input" type="time" id="booking-end-time" readonly /></div>
+                </div>
+                <div class="field">
+                  <label for="booking-description">Description</label>
+                  <textarea class="input" id="booking-description" rows="3" placeholder="Anything the workshop should know…"></textarea>
+                </div>
+                <div id="booking-message" class="form-message"></div>
+                <div class="toolbar">
+                  <button type="button" class="btn btn-secondary" id="check-availability-btn">Check Availability</button>
+                  <button type="submit" class="btn btn-primary" id="submit-booking-btn">Submit Request</button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h3>Available Services</h3><div class="card-sub">What the workshop offers</div></div></div>
+            <div class="card-body"><div class="grid-2" id="services-grid" style="grid-template-columns:1fr;"></div></div>
+          </div>
         </div>
+      </section>
 
-    </div>
+      <!-- ============ APPOINTMENTS ============ -->
+      <section class="cf-section" id="section-appointments">
+        <div class="card">
+          <div class="card-header"><div><h3>My Appointments</h3><div class="card-sub">Active requests and confirmed visits</div></div></div>
+          <div class="card-body flush">
+            <div class="table-wrap" style="border:none;border-radius:0;">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Service</th><th>Date &amp; Time</th><th>Purpose</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="appointments-tbody"><tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
 
-    <script src="../../assets/js/customer-shell.js?v=2"></script>
-    <script src="../../assets/js/profile-modal.js" defer></script>
+      <!-- ============ ORDERS ============ -->
+      <section class="cf-section" id="section-orders">
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>New Custom Order</h3><div class="card-sub">Tell the workshop what you need built</div></div></div>
+            <div class="card-body">
+              <form id="order-form" novalidate>
+                <div class="form-row">
+                  <div class="field"><label for="order-product">Product Name *</label><input class="input" type="text" id="order-product" name="product_name" maxlength="100" placeholder="e.g. Solid oak dining table" required /></div>
+                  <div class="field"><label for="order-quantity">Quantity *</label><input class="input" type="number" id="order-quantity" name="quantity" min="1" step="1" value="1" required /></div>
+                </div>
+                <div class="field"><label for="order-description">Order Description</label><textarea class="input" id="order-description" name="order_description" rows="2" placeholder="Overall description of the piece…"></textarea></div>
+                <div class="form-row">
+                  <div class="field"><label for="order-design">Design Details</label><textarea class="input" id="order-design" name="design_details" rows="2" placeholder="Style, joinery, finish…"></textarea></div>
+                  <div class="field"><label for="order-dimensions">Dimensions</label><input class="input" type="text" id="order-dimensions" name="dimensions" maxlength="200" placeholder="e.g. 180 x 90 x 75 cm" /></div>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label for="order-materials">Material Requirements</label><input class="input" type="text" id="order-materials" name="material_requirements" maxlength="300" placeholder="e.g. Oak, brass fittings" /></div>
+                  <div class="field"><label for="order-color">Color</label><input class="input" type="text" id="order-color" name="color" maxlength="100" placeholder="e.g. Natural oak / matte black" /></div>
+                </div>
+                <div class="field"><label for="order-special">Special Requests</label><textarea class="input" id="order-special" name="special_requests" rows="2" placeholder="Deadlines, engraving, delivery notes…"></textarea></div>
+                <button type="submit" class="btn btn-primary" id="order-submit">Submit Custom Order</button>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h3>Your Orders</h3><div class="card-sub">Status and balances</div></div></div>
+            <div class="card-body flush">
+              <div class="table-wrap" style="border:none;border-radius:0;">
+                <table class="data-table">
+                  <thead><tr><th>Order</th><th>Item</th><th>Qty</th><th>Created</th><th>Price</th><th>Balance</th><th>Status</th><th>Payment</th><th></th></tr></thead>
+                  <tbody id="orders-tbody"><tr><td colspan="9" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      <!-- ============ HISTORY ============ -->
+      <section class="cf-section" id="section-history">
+        <div class="card">
+          <div class="card-header"><div><h3>Appointment History</h3><div class="card-sub">Completed, cancelled, rejected and no-show records</div></div></div>
+          <div class="card-body flush">
+            <div class="table-wrap" style="border:none;border-radius:0;">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Service</th><th>Date</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+                <tbody id="history-tbody"><tr><td colspan="6" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PAYMENTS ============ -->
+      <section class="cf-section" id="section-payments">
+        <div class="grid-kpi mb-4">
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><div><div class="kpi-label">Total Paid</div><div class="kpi-value" id="pay-total-paid" style="font-size:var(--text-xl);">—</div><div class="kpi-sub">Approved payments</div></div></div>
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><div class="kpi-label">Pending Review</div><div class="kpi-value" id="pay-pending-amount" style="font-size:var(--text-xl);">—</div><div class="kpi-sub">Awaiting approval</div></div></div>
+          <div class="card kpi-card"><span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="kpi-label">Receipts</div><div class="kpi-value" id="pay-receipts">0</div><div class="kpi-sub">Verified payments</div></div></div>
+        </div>
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>Submit Payment</h3><div class="card-sub">Deposits and installments for your orders</div></div></div>
+            <div class="card-body">
+              <form id="payment-form" novalidate>
+                <div class="field"><label for="payment-order">Order *</label><select class="input" id="payment-order" name="order_id" required><option value="">Loading orders…</option></select></div>
+                <div class="form-row">
+                  <div class="field"><label for="payment-amount">Amount (ETB) *</label><input class="input" type="text" id="payment-amount" name="amount" placeholder="0.00" required /></div>
+                  <div class="field"><label for="payment-type">Payment Type *</label><select class="input" id="payment-type" name="payment_type" required><option value="">Select…</option><option value="DEPOSIT">Deposit</option><option value="PARTIAL">Partial</option><option value="FINAL">Final</option></select></div>
+                </div>
+                <div class="form-row">
+                  <div class="field"><label for="payment-method">Method *</label><select class="input" id="payment-method" name="payment_method" required><option value="">Select…</option><option value="TELEBIRR">Telebirr</option><option value="BANK_TRANSFER">Bank Transfer</option><option value="CASH">Cash</option><option value="OTHER">Other</option></select></div>
+                  <div class="field"><label for="payment-ref">Transaction Reference</label><input class="input" type="text" id="payment-ref" name="transaction_reference" maxlength="120" placeholder="e.g. receipt number" /></div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="payment-submit">Submit Payment</button>
+              </form>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h3>Payment History</h3><div class="card-sub">Submissions and verification status</div></div></div>
+            <div class="card-body flush">
+              <div class="table-wrap" style="border:none;border-radius:0;">
+                <table class="data-table">
+                  <thead><tr><th>ID</th><th>Order</th><th>Amount</th><th>Method</th><th>Type</th><th>Status</th><th>Submitted</th></tr></thead>
+                  <tbody id="payments-tbody"><tr><td colspan="7" class="muted" style="text-align:center;padding:28px;">Loading…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ PROFILE ============ -->
+      <section class="cf-section" id="section-profile">
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><div><h3>Account Details</h3><div class="card-sub">Your CraftFlow profile</div></div></div>
+            <div class="card-body">
+              <div class="detail-grid">
+                <div class="detail-item"><div class="detail-label">Full Name</div><div class="detail-value" id="profile-name">—</div></div>
+                <div class="detail-item"><div class="detail-label">Username</div><div class="detail-value" id="profile-username">—</div></div>
+                <div class="detail-item"><div class="detail-label">Email</div><div class="detail-value" id="profile-email">—</div></div>
+                <div class="detail-item"><div class="detail-label">Phone</div><div class="detail-value" id="profile-phone">—</div></div>
+                <div class="detail-item"><div class="detail-label">Role</div><div class="detail-value" id="profile-role">—</div></div>
+              </div>
+              <hr class="divider" />
+              <a class="btn btn-secondary" href="../change-password.html">Change Password</a>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h3>Edit Profile</h3><div class="card-sub">Update your details</div></div></div>
+            <div class="card-body" id="profile-edit-note"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script type="module" src="../../js/shells/customer-shell.js"></script>
 </body>
 </html>

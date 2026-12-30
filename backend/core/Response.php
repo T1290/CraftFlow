@@ -37,6 +37,22 @@ class Response
         }
 
         header('Content-Type: application/json; charset=utf-8');
+
+        // Security headers for API responses. JSON is never rendered, so a
+        // deny-all CSP plus nosniff/frame protections are safe and cheap.
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
+        header('X-Frame-Options: DENY');
+        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+
+        // HSTS only when actually served over HTTPS (directly or via proxy).
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        if ($isHttps) {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+        }
+
         echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 

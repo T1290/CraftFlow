@@ -181,4 +181,81 @@ HTML;
             'text' => $text,
         ];
     }
+
+    /**
+     * Build CraftFlow-branded HTML and plain-text email verification content.
+     *
+     * @return array{subject: string, html: string, text: string}
+     */
+    public static function buildVerificationEmail(
+        string $recipientName,
+        string $verificationUrl,
+        int $expiresHours = 24
+    ): array {
+        $safeName = htmlspecialchars($recipientName !== '' ? $recipientName : 'CraftFlow User', ENT_QUOTES, 'UTF-8');
+        $safeUrl = htmlspecialchars($verificationUrl, ENT_QUOTES, 'UTF-8');
+        $plainName = $recipientName !== '' ? $recipientName : 'CraftFlow User';
+
+        $subject = 'CraftFlow — Verify Your Email Address';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Verify Your CraftFlow Email</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f0f2f2;font-family:Arial,Helvetica,sans-serif;color:#0b4f55;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #cfd8d9;border-radius:12px;overflow:hidden;">
+        <tr>
+            <td style="background:#0b4f55;padding:24px 28px;color:#ffffff;">
+                <h1 style="margin:0;font-size:22px;letter-spacing:0.6px;">CraftFlow</h1>
+                <p style="margin:6px 0 0;font-size:13px;color:#dce6e7;">Workshop Operations &amp; Custom Orders</p>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:28px;">
+                <h2 style="margin:0 0 12px;font-size:20px;color:#07383c;">Verify Your Email</h2>
+                <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#2c3f42;">
+                    Hello {$safeName},
+                </p>
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#2c3f42;">
+                    Thank you for registering with CraftFlow. Please confirm your email address by clicking the button below.
+                </p>
+                <p style="margin:0 0 22px;text-align:center;">
+                    <a href="{$safeUrl}" style="display:inline-block;padding:12px 24px;background:#ff6a4d;color:#ffffff;text-decoration:none;font-size:14px;font-weight:700;border-radius:8px;">
+                        Verify Email Address
+                    </a>
+                </p>
+                <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#4b5d60;">
+                    This link will expire in <strong>{$expiresHours} hours</strong> and can only be used once.
+                </p>
+                <p style="margin:0 0 18px;font-size:12px;line-height:1.5;color:#4b5d60;word-break:break-all;">
+                    If the button does not work, copy and paste this link into your browser:<br>
+                    <a href="{$safeUrl}" style="color:#0b4f55;">{$safeUrl}</a>
+                </p>
+                <div style="border-top:1px solid #cfd8d9;padding-top:14px;font-size:12px;line-height:1.6;color:#4b5d60;">
+                    If you did not create a CraftFlow account, you can safely ignore this email.
+                </div>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+HTML;
+
+        $text = "CraftFlow — Verify Your Email\n"
+            . "==============================\n\n"
+            . "Hello {$plainName},\n\n"
+            . "Thank you for registering with CraftFlow. Confirm your email address by opening this link:\n\n"
+            . "{$verificationUrl}\n\n"
+            . "This link expires in {$expiresHours} hours and can only be used once.\n\n"
+            . "If you did not create a CraftFlow account, you can safely ignore this email.\n";
+
+        return [
+            'subject' => $subject,
+            'html' => $html,
+            'text' => $text,
+        ];
+    }
 }

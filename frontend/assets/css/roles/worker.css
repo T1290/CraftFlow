@@ -1,0 +1,23 @@
+/* ==========================================================================
+   CraftFlow — Worker role ("Forge Hearth"): Amber & Ember
+   Role identity layered on the shared design system.
+   ========================================================================== */
+
+body[data-role='worker'] .sidebar {
+  background: linear-gradient(180deg, #171310, #100d0b);
+}
+body[data-role='worker'] .brand-mark {
+  background: linear-gradient(135deg, #f59e0b, #f97316);
+}
+body[data-role='worker'] .kpi-card:nth-child(4n+2) .kpi-icon {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.14);
+}
+body[data-role='worker'] .kpi-card:nth-child(4n+3) .kpi-icon {
+  color: #34d399;
+  background: var(--color-success-soft);
+}
+body[data-role='worker'] .feature-icon {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.14);
+}

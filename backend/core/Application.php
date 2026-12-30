@@ -37,12 +37,44 @@ class Application
 
     /**
      * Load authenticated user from session if available.
+     *
+     * The session snapshot is re-validated against the database on every
+     * request so that accounts deactivated after login lose access
+     * immediately instead of retaining a stale authenticated session.
      */
     private function loadUser(): void
     {
-        if (isset($_SESSION['user'])) {
-            $this->user = $_SESSION['user'];
+        if (!isset($_SESSION['user'])) {
+            return;
         }
+
+        $sessionUser = $_SESSION['user'];
+        $userId = $sessionUser['user_id'] ?? null;
+
+        if ($userId === null) {
+            unset($_SESSION['user']);
+            return;
+        }
+
+        try {
+            $status = Database::getConnection()->fetchOne(
+                'SELECT account_status FROM users WHERE user_id = ?',
+                [(int) $userId]
+            );
+        } catch (\Throwable $e) {
+            // Fail closed: if the status cannot be verified, do not trust the session.
+            unset($_SESSION['user']);
+            return;
+        }
+
+        if ($status !== 'ACTIVE') {
+            unset($_SESSION['user']);
+            return;
+        }
+
+        $sessionUser['account_status'] = 'ACTIVE';
+        $_SESSION['user'] = $sessionUser;
+        $this->user = $sessionUser;
     }
 
     /**

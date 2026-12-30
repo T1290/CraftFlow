@@ -57,7 +57,8 @@ class OrderRepository
      */
     public function findAll(
         ?int $customerId = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $deliveryStatus = null
     ): array {
         $sql = "
             SELECT
@@ -115,6 +116,11 @@ class OrderRepository
         if ($status !== null) {
             $sql .= " AND o.order_status = ?";
             $params[] = $status;
+        }
+
+        if ($deliveryStatus !== null) {
+            $sql .= " AND o.delivery_status = ?";
+            $params[] = $deliveryStatus;
         }
 
         $sql .= " ORDER BY o.created_at DESC";
@@ -176,6 +182,25 @@ class OrderRepository
              SET agreed_price = ?, order_status = ?
              WHERE order_id = ?",
             [$agreedPrice, $status, $id]
+        ) > 0;
+    }
+
+    /**
+     * Update an order's delivery fields.
+     */
+    public function updateDelivery(
+        int $id,
+        string $deliveryStatus,
+        ?string $expectedDeliveryDate,
+        ?string $actualDeliveryDate
+    ): bool {
+        return $this->db->executeStatement(
+            "UPDATE orders
+             SET delivery_status = ?,
+                 expected_delivery_date = COALESCE(?, expected_delivery_date),
+                 actual_delivery_date = ?
+             WHERE order_id = ?",
+            [$deliveryStatus, $expectedDeliveryDate, $actualDeliveryDate, $id]
         ) > 0;
     }
 }

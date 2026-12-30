@@ -32,9 +32,10 @@
     const modalPhoneEl = document.getElementById(id("profile-phone-input"));
     const modalRoleEl = document.getElementById(id("profile-role-input"));
     // Password change fields
-    const currentPasswordEl = document.getElementById(id("profile-current-password"));
-    const newPasswordEl = document.getElementById(id("profile-new-password"));
-    const confirmPasswordEl = document.getElementById(id("profile-confirm-password"));
+const currentPasswordEl = document.getElementById(id("profile-current-password"));
+const newPasswordEl = document.getElementById(id("profile-new-password"));
+const confirmPasswordEl = document.getElementById(id("profile-confirm-password"));
+const passwordChangeBtn = document.getElementById(id("profile-password-change"));
     const sidebarProfileBtn = document.getElementById(id("nav-profile"));
 
     let currentUser = null;
@@ -111,7 +112,12 @@ setupPasswordToggle("profile-confirm-password", "confirmation password");
     editBtn?.addEventListener("click", openModal);
     modalClose?.addEventListener("click", closeModal);
     modalCancel?.addEventListener("click", closeModal);
-    modalSave?.addEventListener("click", async () => {
+    modalSave?.addEventListener("click", () => {
+        closeModal();
+    });
+
+    // Change account password
+passwordChangeBtn?.addEventListener("click", async () => {
     const currentPassword = currentPasswordEl?.value ?? "";
     const newPassword = newPasswordEl?.value ?? "";
     const confirmPassword = confirmPasswordEl?.value ?? "";
@@ -131,8 +137,9 @@ setupPasswordToggle("profile-confirm-password", "confirmation password");
         return;
     }
 
-    modalSave.disabled = true;
-    modalSave.textContent = "Changing...";
+    const originalText = passwordChangeBtn.textContent;
+    passwordChangeBtn.disabled = true;
+    passwordChangeBtn.textContent = "Changing...";
 
     try {
         const response = await fetch(`${apiBase}/auth/change-password`, {
@@ -160,13 +167,11 @@ setupPasswordToggle("profile-confirm-password", "confirmation password");
         newPasswordEl.value = "";
         confirmPasswordEl.value = "";
 
-        closeModal();
-
     } catch (error) {
         alert(error.message || "Unable to change password.");
     } finally {
-        modalSave.disabled = false;
-        modalSave.textContent = "Save Changes";
+        passwordChangeBtn.disabled = false;
+        passwordChangeBtn.textContent = originalText;
     }
 });
 

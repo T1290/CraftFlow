@@ -335,6 +335,21 @@ if ($submission['status'] !== 'PENDING') {
 );
             $this->db->commit();
 
+            $customerId = (int) ($submission['customer_id'] ?? $order['customer_id'] ?? 0);
+            if ($customerId > 0) {
+                try {
+                    (new NotificationService())->create(
+                        $customerId,
+                        'Payment approved',
+                        'Your payment submission for order #' . $orderId . ' was approved.',
+                        'payment',
+                        $orderId
+                    );
+                } catch (Throwable $e) {
+                    error_log('Notification dispatch failed: ' . $e->getMessage());
+                }
+            }
+
             return $paymentId;
 
         } catch (Throwable $e) {
@@ -406,6 +421,21 @@ if ($submission['status'] !== 'PENDING') {
     $submissionId
 );
             $this->db->commit();
+
+            $customerId = (int) ($submission['customer_id'] ?? 0);
+            if ($customerId > 0) {
+                try {
+                    (new NotificationService())->create(
+                        $customerId,
+                        'Payment rejected',
+                        'Your payment submission was rejected: ' . $reviewNotes,
+                        'payment',
+                        (int) $submission['order_id']
+                    );
+                } catch (Throwable $e) {
+                    error_log('Notification dispatch failed: ' . $e->getMessage());
+                }
+            }
 
             return true;
 

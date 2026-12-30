@@ -8,6 +8,8 @@ use App\Repositories\OrderRepository;
 class OrderService
 {
     private OrderRepository $orderRepo;
+    private AuditLogService $audit;
+    private NotificationService $notifications;
 
     private const ALLOWED_STATUSES = [
         'pending',
@@ -17,16 +19,29 @@ class OrderService
         'cancelled',
     ];
 
+    private const DELIVERY_STATUSES = ['pending', 'scheduled', 'delivered', 'cancelled'];
+
+    // delivery_status => allowed next statuses
+    private const DELIVERY_TRANSITIONS = [
+        'pending' => ['scheduled', 'cancelled'],
+        'scheduled' => ['delivered', 'cancelled'],
+        'delivered' => [],
+        'cancelled' => ['scheduled'],
+    ];
+
 public function __construct()
 {
     $this->orderRepo = new OrderRepository();
+    $this->audit = new AuditLogService();
+    $this->notifications = new NotificationService();
 }
 
     public function getAll(
         ?int $customerId = null,
-        ?string $status = null
+        ?string $status = null,
+        ?string $deliveryStatus = null
     ): array {
-        return $this->orderRepo->findAll($customerId, $status);
+        return $this->orderRepo->findAll($customerId, $status, $deliveryStatus);
     }
 
     public function getById(int $id): ?array
@@ -158,6 +173,72 @@ public function updatePricingAndStatus(
         $status
     );
 
+    $customerId = isset($order['customer_id']) ? (int) $order['customer_id'] : null;
+    if ($customerId) {
+        $this->notifications->notify(
+            $customerId,
+            'Order updated',
+            "Your order #{$id} was priced at {$normalizedPrice} ETB and its status is now '{$status}'.",
+            'order_update'
+        );
+    }
+
     return $this->getById($id);
 }
+
+    /**
+     * Manager: update delivery status and dates for an order.
+     */
+    public function updateDelivery(int $id, array $data, int $managerId): array
+    {
+        $order = $this->orderRepo->findById($id);
+        if (!$order) {
+            throw new \InvalidArgumentException('Order not found');
+        }
+
+        $newStatus = strtolower(trim((string) ($data['delivery_status'] ?? '')));
+        if (!in_array($newStatus, self::DELIVERY_STATUSES, true)) {
+            throw new \InvalidArgumentException('Invalid delivery status');
+        }
+
+        $current = (string) ($order['delivery_status'] ?? 'pending');
+        if ($newStatus !== $current && !in_array($newStatus, self::DELIVERY_TRANSITIONS[$current] ?? [], true)) {
+            throw new \InvalidArgumentException("Cannot move delivery from '{$current}' to '{$newStatus}'");
+        }
+
+        $expected = $this->nullableDate($data['expected_delivery_date'] ?? null);
+        $actual = null;
+        if ($newStatus === 'delivered') {
+            $actual = $this->nullableDate($data['actual_delivery_date'] ?? null) ?? date('Y-m-d');
+        }
+
+        $this->orderRepo->updateDelivery($id, $newStatus, $expected, $actual);
+        $this->audit->record($managerId, 'UPDATE', 'delivery', $id);
+
+        $customerId = isset($order['customer_id']) ? (int) $order['customer_id'] : null;
+        if ($customerId) {
+            $label = ucfirst(str_replace('_', ' ', $newStatus));
+            $this->notifications->notify(
+                $customerId,
+                'Delivery update',
+                "Delivery for your order #{$id} ({$order['product_name']}): {$label}.",
+                'delivery_update'
+            );
+        }
+
+        return $this->getById($id);
+    }
+
+    private function nullableDate(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $v = trim((string) $value);
+        $d = \DateTime::createFromFormat('Y-m-d', $v);
+        if (!$d || $d->format('Y-m-d') !== $v) {
+            throw new \InvalidArgumentException('Invalid date (expected YYYY-MM-DD)');
+        }
+        return $v;
+    }
 }

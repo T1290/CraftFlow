@@ -261,4 +261,69 @@ public function show(string $id): void
             );
         }
     }
+
+    /**
+     * GET /api/deliveries — manager: orders with delivery information.
+     */
+    public function deliveries(): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->response->error('Authentication required', \App\Core\Response::UNAUTHORIZED);
+            return;
+        }
+
+        if ($this->getUserRole() !== 'MANAGER') {
+            $this->response->error('Only managers can view deliveries', \App\Core\Response::FORBIDDEN);
+            return;
+        }
+
+        try {
+            $deliveryStatus = $this->input('delivery_status');
+            if ($deliveryStatus !== null && !is_string($deliveryStatus)) {
+                $this->response->error('Invalid delivery status filter', \App\Core\Response::UNPROCESSABLE_ENTITY);
+                return;
+            }
+
+            $orders = $this->orderService->getAll(null, null, $deliveryStatus);
+            $this->response->success($orders, 'Deliveries retrieved');
+        } catch (Throwable $e) {
+            error_log('Delivery listing error: ' . $e->getMessage());
+            $this->response->error('Unable to retrieve deliveries', \App\Core\Response::INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * PUT /api/orders/{id}/delivery — manager: update delivery status/dates.
+     */
+    public function updateDelivery(string $id): void
+    {
+        if (!$this->isAuthenticated()) {
+            $this->response->error('Authentication required', \App\Core\Response::UNAUTHORIZED);
+            return;
+        }
+
+        $orderId = filter_var($id, FILTER_VALIDATE_INT);
+        if ($orderId === false || $orderId <= 0) {
+            $this->response->error('Invalid order ID', \App\Core\Response::BAD_REQUEST);
+            return;
+        }
+
+        if ($this->getUserRole() !== 'MANAGER') {
+            $this->response->error('Only managers can update deliveries', \App\Core\Response::FORBIDDEN);
+            return;
+        }
+
+        try {
+            $order = $this->orderService->updateDelivery($orderId, $this->request->body, $this->getUserId());
+            $this->response->success($order, 'Delivery updated');
+        } catch (\InvalidArgumentException $e) {
+            $status = $e->getMessage() === 'Order not found'
+                ? \App\Core\Response::NOT_FOUND
+                : \App\Core\Response::UNPROCESSABLE_ENTITY;
+            $this->response->error($e->getMessage(), $status);
+        } catch (Throwable $e) {
+            error_log('Delivery update error: ' . $e->getMessage());
+            $this->response->error('Unable to update delivery', \App\Core\Response::INTERNAL_SERVER_ERROR);
+        }
+    }
 }

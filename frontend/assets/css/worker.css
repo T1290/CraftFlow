@@ -25,10 +25,22 @@
     background: var(--wrk-bg);
 }
 
+.worker-dashboard .mgr-sidebar {
+    background: var(--wrk-surface);
+    border-right: 1px solid var(--wrk-border);
+}
+
+.worker-dashboard .mgr-brand h1,
 .worker-dashboard .mgr-topbar h2,
 .worker-dashboard .mgr-card-header h3 {
     color: var(--wrk-primary);
     font-weight: 800;
+}
+
+.worker-dashboard .mgr-nav-item.active {
+    background: var(--wrk-primary);
+    color: #FFFFFF;
+    border-left: 4px solid var(--wrk-accent);
 }
 
 .worker-dashboard .mgr-btn-primary {

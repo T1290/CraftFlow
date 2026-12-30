@@ -132,6 +132,145 @@ class UserRepository
         return $result > 0;
     }
 
+    /**
+     * Store a hashed email-verification token with an expiry computed from DB NOW().
+     */
+    public function storeEmailVerificationToken(int $userId, string $tokenHash, int $ttlHours = 24): bool
+    {
+        $ttl = max(1, (int) $ttlHours);
+
+        return $this->db->executeStatement(
+            "UPDATE users
+             SET email_verification_token_hash = ?,
+                 email_verification_expires = DATE_ADD(NOW(), INTERVAL {$ttl} HOUR)
+             WHERE user_id = ?",
+            [$tokenHash, $userId]
+        ) > 0;
+    }
+
+    /**
+     * Find a user by email-verification token hash.
+     * Returns eligibility fields only — never password_hash.
+     *
+     * @return array{user_id: int, full_name: string, email: string, account_status: string, email_verified: int, is_expired: int}|null
+     */
+    public function findByVerificationTokenHash(string $tokenHash): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT
+                user_id,
+                full_name,
+                email,
+                account_status,
+                email_verified,
+                (email_verification_expires IS NULL OR email_verification_expires <= NOW()) AS is_expired
+             FROM users
+             WHERE email_verification_token_hash = ?
+             LIMIT 1',
+            [$tokenHash]
+        );
+
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'user_id' => (int) $row['user_id'],
+            'full_name' => (string) $row['full_name'],
+            'email' => (string) $row['email'],
+            'account_status' => (string) $row['account_status'],
+            'email_verified' => (int) $row['email_verified'],
+            'is_expired' => (int) $row['is_expired'],
+        ];
+    }
+
+    /**
+     * Mark the user's email as verified and clear the verification token.
+     */
+    public function markEmailVerified(int $userId): bool
+    {
+        return $this->db->executeStatement(
+            'UPDATE users
+             SET email_verified = 1,
+                 email_verification_token_hash = NULL,
+                 email_verification_expires = NULL
+             WHERE user_id = ?',
+            [$userId]
+        ) > 0;
+    }
+
+    /**
+     * Clear any pending verification token without marking verified
+     * (used when issuing a fresh token).
+     */
+    public function clearEmailVerificationToken(int $userId): bool
+    {
+        return $this->db->executeStatement(
+            'UPDATE users
+             SET email_verification_token_hash = NULL,
+                 email_verification_expires = NULL
+             WHERE user_id = ?',
+            [$userId]
+        ) > 0;
+    }
+
+    /**
+     * Return email-verification eligibility fields for a user by ID.
+     * Never selects password_hash.
+     *
+     * @return array{user_id: int, full_name: string, email: string, account_status: string, email_verified: int}|null
+     */
+    public function findEligibilityForVerification(int $userId): ?array
+    {
+        $row = $this->db->fetchAssociative(
+            'SELECT user_id, full_name, email, account_status, email_verified
+             FROM users
+             WHERE user_id = ?
+             LIMIT 1',
+            [$userId]
+        );
+
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'user_id' => (int) $row['user_id'],
+            'full_name' => (string) $row['full_name'],
+            'email' => (string) $row['email'],
+            'account_status' => (string) $row['account_status'],
+            'email_verified' => (int) $row['email_verified'],
+        ];
+    }
+
+    /**
+     * Mark a user's email as unverified and clear any pending token
+     * (used when the email address itself changes).
+     */
+    public function markEmailUnverified(int $userId): bool
+    {
+        return $this->db->executeStatement(
+            'UPDATE users
+             SET email_verified = 0,
+                 email_verification_token_hash = NULL,
+                 email_verification_expires = NULL
+             WHERE user_id = ?',
+            [$userId]
+        ) > 0;
+    }
+
+    /**
+     * Update self-service profile fields only.
+     * username, role, account_status and password_hash are never touched here.
+     */
+    public function updateProfile(int $userId, string $fullName, ?string $email, ?string $phoneNumber): bool
+    {
+        return $this->db->executeStatement(
+            'UPDATE users SET full_name = ?, email = ?, phone_number = ? WHERE user_id = ?',
+            [$fullName, $email, $phoneNumber, $userId]
+        ) > 0;
+    }
+
     public function updatePassword(int $userId, string $passwordHash): bool
     {
         $result = $this->db->executeStatement(

@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Response;
 use App\Services\AppointmentService;
+use App\Services\SlotLockTimeoutException;
 use App\Validators\AppointmentValidator;
 
 /**
@@ -84,24 +85,24 @@ public function __construct(
             return;
         }
 
+        $userRole = $this->getUserRole();
+        $userId = $this->getUserId();
+
+        // Customers can only create for themselves — inject customer_id into
+        // the request so the validator sees it before validation runs.
+        if ($userRole === 'CUSTOMER') {
+            $this->request->body['customer_id'] = $userId;
+        }
+
         $errors = $this->validator->validateCreate($this->request);
         if ($this->validator->hasErrors()) {
             $this->response->error('Validation failed', Response::UNPROCESSABLE_ENTITY, $errors);
             return;
         }
 
-        $userRole = $this->getUserRole();
-        $userId = $this->getUserId();
-
         // Determine creation source and customer
         $creationSource = ($userRole === 'CUSTOMER') ? 'CUSTOMER' : 'MANAGER';
         $customerId = (int) $this->input('customer_id');
-
-        // Customers can only create for themselves
-        if ($userRole === 'CUSTOMER') {
-            $creationSource = 'CUSTOMER';
-            $customerId = $userId;
-        }
 
         // Managers can create for any customer
         if (!in_array($userRole, ['CUSTOMER', 'MANAGER'], true)) {
@@ -131,6 +132,8 @@ public function __construct(
             );
         } catch (\InvalidArgumentException $e) {
             $this->response->error($e->getMessage(), Response::UNPROCESSABLE_ENTITY);
+        } catch (SlotLockTimeoutException $e) {
+            $this->response->error($e->getMessage(), Response::CONFLICT);
 } catch (\Throwable $e) {
     error_log(
         'Appointment creation failed: ' .
@@ -157,14 +160,9 @@ public function __construct(
         $userRole = $this->getUserRole();
         $userId = $this->getUserId();
 
-        $customerId = null;
-        if ($userRole === 'CUSTOMER') {
-            $customerId = $userId;
-        }
+        $appointment = $this->service->getById($appointmentId);
 
-        $appointment = $this->service->getById($appointmentId, $customerId);
-
-        if (!$appointment) {
+        if (!$appointment || !$this->canAccessAppointment($appointment, $userRole, $userId)) {
             $this->response->error('Appointment not found or access denied', Response::NOT_FOUND);
             return;
         }
@@ -340,6 +338,8 @@ public function __construct(
             $this->response->success($appointment->toArray(), 'Appointment rescheduled successfully');
         } catch (\InvalidArgumentException $e) {
             $this->response->error($e->getMessage(), Response::UNPROCESSABLE_ENTITY);
+        } catch (SlotLockTimeoutException $e) {
+            $this->response->error($e->getMessage(), Response::CONFLICT);
         } catch (\Throwable $e) {
             $this->response->error('Failed to reschedule appointment', Response::INTERNAL_SERVER_ERROR);
         }
@@ -454,6 +454,8 @@ public function __construct(
             $this->response->success($appointment->toArray(), 'Worker assigned successfully');
         } catch (\InvalidArgumentException $e) {
             $this->response->error($e->getMessage(), Response::UNPROCESSABLE_ENTITY);
+        } catch (SlotLockTimeoutException $e) {
+            $this->response->error($e->getMessage(), Response::CONFLICT);
         } catch (\Throwable $e) {
             $this->response->error('Failed to assign worker', Response::INTERNAL_SERVER_ERROR);
         }
@@ -472,15 +474,43 @@ public function __construct(
         $date = $this->input('appointment_date');
         $startTime = $this->input('start_time');
         $endTime = $this->input('end_time');
-        $workerId = $this->input('worker_id') ?: null;
-        $excludeId = $this->input('exclude_id') ?: null;
 
         if (!$date || !$startTime || !$endTime) {
             $this->response->error('Date, start time, and end time are required', Response::BAD_REQUEST);
             return;
         }
 
-        $result = $this->service->checkAvailability($date, $startTime, $endTime, $workerId, $excludeId);
+        if (!is_string($date) || !is_string($startTime) || !is_string($endTime)) {
+            $this->response->error('Invalid availability parameters', Response::UNPROCESSABLE_ENTITY);
+            return;
+        }
+
+        $errors = $this->validator->validateSlot($date, $startTime, $endTime);
+        if ($errors !== []) {
+            $this->response->error('Invalid availability parameters', Response::UNPROCESSABLE_ENTITY, $errors);
+            return;
+        }
+
+        $workerRaw = $this->input('worker_id');
+        $excludeRaw = $this->input('exclude_id');
+        $workerId = ($workerRaw === null || $workerRaw === '') ? null
+            : filter_var($workerRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $excludeId = ($excludeRaw === null || $excludeRaw === '') ? null
+            : filter_var($excludeRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if (($workerRaw !== null && $workerRaw !== '' && $workerId === false)
+            || ($excludeRaw !== null && $excludeRaw !== '' && $excludeId === false)) {
+            $this->response->error('worker_id and exclude_id must be positive integers', Response::UNPROCESSABLE_ENTITY);
+            return;
+        }
+
+        $result = $this->service->checkAvailability(
+            $date,
+            $startTime,
+            $endTime,
+            $workerId === false ? null : $workerId,
+            $excludeId === false ? null : $excludeId
+        );
         $this->response->success($result, 'Availability checked');
     }
 
@@ -497,14 +527,8 @@ public function __construct(
         $appointmentId = (int) $id;
         $appointment = $this->service->getById($appointmentId);
 
-        if (!$appointment) {
-            $this->response->error('Appointment not found', Response::NOT_FOUND);
-            return;
-        }
-
-        // Customer ownership check
-        if ($this->getUserRole() === 'CUSTOMER' && $appointment->customerId !== $this->getUserId()) {
-            $this->response->error('Access denied', Response::FORBIDDEN);
+        if (!$appointment || !$this->canAccessAppointment($appointment, $this->getUserRole(), $this->getUserId())) {
+            $this->response->error('Appointment not found or access denied', Response::NOT_FOUND);
             return;
         }
 
@@ -513,6 +537,22 @@ public function __construct(
             array_map(fn($h) => $h->toArray(), $history),
             'Appointment history retrieved'
         );
+    }
+
+    /**
+     * Role-based appointment access check.
+     *
+     * CUSTOMER may only access their own appointments, WORKER only
+     * appointments assigned to them, MANAGER all appointments.
+     */
+    private function canAccessAppointment(\App\Entities\Appointment $appointment, string $userRole, int $userId): bool
+    {
+        return match ($userRole) {
+            'CUSTOMER' => $appointment->customerId === $userId,
+            'WORKER' => $appointment->assignedUserId === $userId,
+            'MANAGER' => true,
+            default => false,
+        };
     }
 
     /**

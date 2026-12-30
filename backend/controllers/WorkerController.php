@@ -144,6 +144,11 @@ class WorkerController extends Controller
             return;
         }
 
+        if (!$this->findWorkerOrNull((int) $id)) {
+            $this->response->error('Worker not found', Response::NOT_FOUND);
+            return;
+        }
+
         $errors = $this->validator->validateUpdate($this->request);
         if ($this->validator->hasErrors()) {
             $this->response->error('Validation failed', Response::UNPROCESSABLE_ENTITY, $errors);
@@ -194,6 +199,11 @@ class WorkerController extends Controller
             return;
         }
 
+        if (!$this->findWorkerOrNull((int) $id)) {
+            $this->response->error('Worker not found', Response::NOT_FOUND);
+            return;
+        }
+
         $status = $this->input('account_status');
 
         if (!in_array($status, ['ACTIVE', 'INACTIVE'], true)) {
@@ -219,6 +229,17 @@ class WorkerController extends Controller
     }
 
     /**
+     * Fetch a user only if they exist and have the WORKER role.
+     * Prevents worker endpoints from modifying CUSTOMER or MANAGER accounts.
+     */
+    private function findWorkerOrNull(int $id): ?\App\Entities\User
+    {
+        $user = $this->service->getById($id);
+
+        return ($user !== null && $user->role === 'WORKER') ? $user : null;
+    }
+
+    /**
      * DELETE /api/workers/{id} - Delete worker (Manager only)
      */
     public function destroy($id): void
@@ -230,6 +251,11 @@ class WorkerController extends Controller
 
         if (!$this->hasRole(['MANAGER'])) {
             $this->response->error('Only managers can delete workers', Response::FORBIDDEN);
+            return;
+        }
+
+        if (!$this->findWorkerOrNull((int) $id)) {
+            $this->response->error('Worker not found', Response::NOT_FOUND);
             return;
         }
 

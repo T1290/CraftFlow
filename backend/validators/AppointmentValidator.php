@@ -94,6 +94,35 @@ class AppointmentValidator
     }
 
     /**
+     * Validate a date/time slot for availability checks.
+     * Same rules as booking: real calendar date, today-or-future, HH:MM:SS
+     * times, and end strictly after start.
+     */
+    public function validateSlot(string $date, string $startTime, string $endTime): array
+    {
+        $this->errors = [];
+
+        if (!$this->isValidDate($date)) {
+            $this->errors['appointment_date'][] = 'Invalid date format (use YYYY-MM-DD)';
+        } elseif (!$this->isFutureDate($date)) {
+            $this->errors['appointment_date'][] = 'Appointment date cannot be in the past';
+        }
+
+        if (!$this->isValidTime($startTime)) {
+            $this->errors['start_time'][] = 'Invalid start time format (use HH:MM:SS)';
+        }
+        if (!$this->isValidTime($endTime)) {
+            $this->errors['end_time'][] = 'Invalid end time format (use HH:MM:SS)';
+        }
+
+        if ($this->isValidTime($startTime) && $this->isValidTime($endTime) && $endTime <= $startTime) {
+            $this->errors['end_time'][] = 'End time must be later than start time';
+        }
+
+        return $this->errors;
+    }
+
+    /**
      * Validate reschedule data.
      */
     public function validateReschedule(Request $request): array

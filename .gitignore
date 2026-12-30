@@ -14,3 +14,9 @@ storage/logs/*.log
 
 # Application logs
 storage/logs/*.log
+
+# Local runtime data, backups, and generated files
+/storage/
+
+# Local development logs
+*.log

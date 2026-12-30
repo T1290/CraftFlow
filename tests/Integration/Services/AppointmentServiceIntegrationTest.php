@@ -150,7 +150,284 @@ final class AppointmentServiceIntegrationTest extends TestCase
         );
     }
 
-    private function createUser(string $role): int
+    public function test_assign_worker_succeeds_for_active_worker(): void
+    {
+        $workerId = $this->createUser('WORKER');
+        $appointment = $this->createAppointment();
+
+        $assigned = $this->service->assignWorker($appointment->id, $workerId, $this->managerId);
+
+        self::assertSame($workerId, $assigned->assignedUserId);
+    }
+
+    public function test_assign_worker_rejects_inactive_worker(): void
+    {
+        $workerId = $this->createUser('WORKER', 'INACTIVE');
+        $appointment = $this->createAppointment();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid worker assignment');
+
+        $this->service->assignWorker($appointment->id, $workerId, $this->managerId);
+    }
+
+    public function test_assign_worker_rejects_non_worker_roles(): void
+    {
+        $customerAsWorker = $this->customerId;
+        $managerAsWorker = $this->managerId;
+
+        $i = 0;
+        foreach ([$customerAsWorker, $managerAsWorker] as $targetId) {
+            $appointment = $this->createAppointment([
+                'start_time' => $i === 0 ? '10:00:00' : '14:00:00',
+                'end_time' => $i === 0 ? '11:00:00' : '15:00:00',
+            ]);
+            $i++;
+
+            try {
+                $this->service->assignWorker($appointment->id, $targetId, $this->managerId);
+                self::fail('Expected InvalidArgumentException for non-worker target.');
+            } catch (InvalidArgumentException $e) {
+                self::assertSame('Invalid worker assignment', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_assign_worker_rejects_nonexistent_user(): void
+    {
+        $appointment = $this->createAppointment();
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid worker assignment');
+
+        $this->service->assignWorker($appointment->id, 999999, $this->managerId);
+    }
+
+    public function test_pending_appointment_blocks_overlapping_slot(): void
+    {
+        $this->createAppointment(); // PENDING, default 10:00-11:00
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('not available');
+
+        $this->createAppointment(); // identical slot
+    }
+
+    public function test_confirmed_appointment_blocks_overlapping_slot(): void
+    {
+        $this->createAppointment([
+            'creation_source' => 'MANAGER',
+            'created_by' => $this->managerId,
+        ]); // CONFIRMED
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('not available');
+
+        $this->createAppointment();
+    }
+
+    public function test_cancelled_and_rejected_do_not_block(): void
+    {
+        $slots = [
+            ['start_time' => '10:00:00', 'end_time' => '11:00:00', 'probe_start' => '10:30:00', 'probe_end' => '10:45:00'],
+            ['start_time' => '14:00:00', 'end_time' => '15:00:00', 'probe_start' => '14:30:00', 'probe_end' => '14:45:00'],
+        ];
+
+        foreach (['CANCELLED', 'REJECTED'] as $i => $status) {
+            $slot = $slots[$i];
+            $a = $this->createAppointment([
+                'start_time' => $slot['start_time'],
+                'end_time' => $slot['end_time'],
+            ]);
+            $this->db->executeStatement(
+                'UPDATE appointments SET status = ? WHERE id = ?',
+                [$status, $a->id]
+            );
+
+            $b = $this->createAppointment([
+                'start_time' => $slot['probe_start'],
+                'end_time' => $slot['probe_end'],
+            ]);
+            self::assertNotNull($b->id);
+        }
+    }
+
+    public function test_different_workers_may_overlap_same_worker_may_not(): void
+    {
+        $workerA = $this->createUser('WORKER');
+        $workerB = $this->createUser('WORKER');
+
+        $this->createAppointment(['assigned_user_id' => $workerA]);
+        // Different worker, same slot: allowed.
+        $this->createAppointment(['assigned_user_id' => $workerB]);
+
+        // Same worker, overlapping slot: rejected.
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('not available at this time');
+
+        $this->createAppointment(['assigned_user_id' => $workerA]);
+    }
+
+    public function test_back_to_back_appointments_are_allowed(): void
+    {
+        $this->createAppointment(); // 10:00-11:00
+
+        $b = $this->createAppointment([
+            'start_time' => '11:00:00',
+            'end_time' => '12:00:00',
+        ]);
+
+        self::assertNotNull($b->id);
+    }
+
+    public function test_reschedule_does_not_conflict_with_itself(): void
+    {
+        $a = $this->createAppointment();
+
+        $rescheduled = $this->service->reschedule(
+            $a->id,
+            [
+                'appointment_date' => $a->appointmentDate,
+                'start_time' => '10:30:00',
+                'end_time' => '11:30:00',
+            ],
+            $this->customerId,
+            null
+        );
+
+        // Overlaps its own original slot but must not count itself as a conflict.
+        self::assertSame('10:30:00', $rescheduled->startTime);
+    }
+
+    public function test_reschedule_requested_blocks_overlapping_slot(): void
+    {
+        $a = $this->createAppointment();
+        $this->service->reschedule(
+            $a->id,
+            [
+                'appointment_date' => $a->appointmentDate,
+                'start_time' => '10:00:00',
+                'end_time' => '11:00:00',
+            ],
+            $this->customerId,
+            null
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('not available');
+
+        $this->createAppointment();
+    }
+
+    public function test_concurrent_overlapping_bookings_for_same_worker_only_one_succeeds(): void
+    {
+        $workerId = $this->createUser('WORKER');
+        $date = $this->uniqueDate();
+        $start = '09:00:00';
+        $end = '10:00:00';
+
+        $attempts = [];
+        for ($i = 0; $i < 6; $i++) {
+            $attempts[] = [
+                (string) $this->customerId,
+                (string) $this->workshopServiceId,
+                (string) $workerId,
+                $date,
+                $start,
+                $end,
+            ];
+        }
+
+        $results = $this->runBookingAttemptsInParallel($attempts);
+
+        $succeeded = array_values(array_filter($results, static fn (array $r) => $r['ok']));
+        self::assertCount(1, $succeeded, 'Exactly one concurrent booking may succeed');
+        self::assertCount(5, array_filter($results, static fn (array $r) => !$r['ok']));
+
+        foreach ($succeeded as $win) {
+            $this->appointmentIds[] = (int) $win['id'];
+        }
+
+        // The database must contain exactly one blocking appointment for the slot.
+        $count = (int) $this->db->fetchOne(
+            "SELECT COUNT(*) FROM appointments
+             WHERE assigned_user_id = ? AND appointment_date = ?
+             AND status IN ('PENDING', 'CONFIRMED', 'RESCHEDULE_REQUESTED')",
+            [$workerId, $date]
+        );
+        self::assertSame(1, $count);
+    }
+
+    public function test_concurrent_bookings_for_different_workers_both_succeed(): void
+    {
+        $workerA = $this->createUser('WORKER');
+        $workerB = $this->createUser('WORKER');
+        $date = $this->uniqueDate();
+        $start = '13:00:00';
+        $end = '14:00:00';
+
+        $results = $this->runBookingAttemptsInParallel([
+            [(string) $this->customerId, (string) $this->workshopServiceId, (string) $workerA, $date, $start, $end],
+            [(string) $this->customerId, (string) $this->workshopServiceId, (string) $workerB, $date, $start, $end],
+            [(string) $this->customerId, (string) $this->workshopServiceId, (string) $workerA, $date, $start, $end],
+            [(string) $this->customerId, (string) $this->workshopServiceId, (string) $workerB, $date, $start, $end],
+        ]);
+
+        // Each worker gets exactly one booking; the duplicate attempts per worker fail.
+        $succeeded = array_values(array_filter($results, static fn (array $r) => $r['ok']));
+        self::assertCount(2, $succeeded, 'One booking per worker should succeed');
+
+        foreach ($succeeded as $win) {
+            $this->appointmentIds[] = (int) $win['id'];
+        }
+    }
+
+    /**
+     * Spawn real OS processes that each attempt a booking through
+     * AppointmentService::create() against craftflow_test. All processes are
+     * launched before any output is read, so the bookings genuinely overlap.
+     *
+     * @param array<int, array<int, string>> $argSets
+     * @return array<int, array{ok: bool, id?: int, error?: string}>
+     */
+    private function runBookingAttemptsInParallel(array $argSets): array
+    {
+        $script = dirname(__DIR__, 2) . '/Concurrency/booking_attempt.php';
+        self::assertFileExists($script);
+
+        $pipes = [];
+        foreach ($argSets as $args) {
+            $cmd = escapeshellarg(PHP_BINARY)
+                . ' ' . escapeshellarg($script)
+                . ' ' . implode(' ', array_map('escapeshellarg', $args))
+                . ' 2>&1';
+            $pipes[] = popen($cmd, 'r');
+            self::assertIsResource($pipes[count($pipes) - 1] ?? null);
+        }
+
+        $results = [];
+        foreach ($pipes as $pipe) {
+            $output = stream_get_contents($pipe);
+            pclose($pipe);
+
+            $line = trim((string) substr((string) strrchr((string) $output, "\n"), 1));
+            if ($line === '') {
+                $line = trim((string) $output);
+            }
+            $decoded = json_decode($line, true);
+            $results[] = is_array($decoded) ? $decoded : ['ok' => false, 'error' => 'unparseable: ' . $output];
+        }
+
+        return $results;
+    }
+
+    private function uniqueDate(): string
+    {
+        // Far-future random date avoids collisions with other tests' fixed dates.
+        return date('Y-m-d', strtotime('+' . random_int(60, 400) . ' days'));
+    }
+
+    private function createUser(string $role, string $status = 'ACTIVE'): int
     {
         $suffix = bin2hex(random_bytes(5));
 
@@ -163,7 +440,7 @@ final class AppointmentServiceIntegrationTest extends TestCase
                 PASSWORD_DEFAULT
             ),
             'role' => $role,
-            'account_status' => 'ACTIVE',
+            'account_status' => $status,
         ]);
 
         $id = (int) $this->db->lastInsertId();

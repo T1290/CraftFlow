@@ -98,6 +98,16 @@ let appointmentsList = [];
 let currentAction = null; // 'approve' | 'reject' | 'reschedule' | 'assign'
 let currentAppointmentId = null;
 
+function trim(str) {
+    return (str || '').trim();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
 /* =========================================
    API REQUEST HELPER
    ========================================= */
@@ -199,6 +209,13 @@ function showSection(sectionName) {
     if (pageSubtitle) pageSubtitle.textContent = information.subtitle;
 
     sidebar?.classList.remove("open");
+
+    // Load data for the section when it becomes active
+    if (sectionName === "services") {
+        loadServices();
+    } else if (sectionName === "customers") {
+        loadCustomers();
+    }
 }
 
 nav?.addEventListener("click", event => {
@@ -348,7 +365,63 @@ function renderLowStockAlerts(materials) {
     } 
 }
 
-function renderServices(services) {
+async function loadServices() {
+    try {
+        const result = await apiRequest("/services?include_inactive=true");
+        servicesList = result.data || [];
+        renderServicesTable(servicesList);
+    } catch (error) {
+        showStatus("Unable to load services.", "error");
+        servicesList = [];
+        renderServicesTable([]);
+    }
+}
+
+async function loadServicesMap() {
+    try {
+        const result = await apiRequest("/services?include_inactive=true");
+        const services = result.data || [];
+        servicesMap = {};
+        services.forEach(s => {
+            servicesMap[s.id] = s.service_name || `Service #${s.id}`;
+        });
+    } catch (error) {
+        servicesMap = {};
+        console.error("Unable to load services map:", error);
+    }
+}
+
+/* =========================================
+   SERVICE MANAGEMENT
+   ========================================= */
+
+let servicesList = [];
+let currentServiceId = null;
+let currentServiceAction = null; // 'create' | 'update'
+
+async function loadServicesWithFilters() {
+    const searchInput = document.getElementById("services-search");
+    const statusSelect = document.getElementById("services-status");
+    const searchTerm = searchInput ? searchInput.value.toLowerCase() : '';
+    const statusFilter = statusSelect ? statusSelect.value : '';
+
+    const filtered = servicesList.filter(service => {
+        const name = (service.service_name || '').toLowerCase();
+        const desc = (service.description || '').toLowerCase();
+        const matchSearch = name.includes(searchTerm) || desc.includes(searchTerm);
+
+        const isActive = service.is_active === true || Number(service.is_active) === 1;
+        const matchStatus = statusFilter === ''
+            || (statusFilter === 'ACTIVE' && isActive)
+            || (statusFilter === 'INACTIVE' && !isActive);
+
+        return matchSearch && matchStatus;
+    });
+
+    renderServicesTable(filtered);
+}
+
+function renderServicesTable(services) {
     const tbody = document.getElementById("services-tbody");
     if (!tbody) return;
 
@@ -380,9 +453,37 @@ function renderServices(services) {
         });
 
         const actionsCell = document.createElement("td");
-        actionsCell.textContent = "--";
-        row.appendChild(actionsCell);
+        actionsCell.style.display = 'flex';
+        actionsCell.style.gap = '4px';
+        actionsCell.style.flexWrap = 'wrap';
+        actionsCell.style.justifyContent = 'center';
 
+        const editBtn = document.createElement("button");
+        editBtn.textContent = 'Edit';
+        editBtn.className = 'mgr-btn mgr-btn-outline';
+        editBtn.style.fontSize = '11px';
+        editBtn.style.padding = '4px 8px';
+        editBtn.onclick = () => openServiceModal(service.id);
+        actionsCell.appendChild(editBtn);
+
+        const statusBtn = document.createElement("button");
+        statusBtn.textContent = isActive ? 'Deactivate' : 'Activate';
+        statusBtn.className = 'mgr-btn ' + (isActive ? 'mgr-btn-outline' : 'mgr-btn-primary');
+        statusBtn.style.fontSize = '11px';
+        statusBtn.style.padding = '4px 8px';
+        statusBtn.onclick = () => toggleServiceStatus(service.id, isActive);
+        actionsCell.appendChild(statusBtn);
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.className = 'mgr-btn mgr-btn-ghost';
+        deleteBtn.style.fontSize = '11px';
+        deleteBtn.style.padding = '4px 8px';
+        deleteBtn.style.color = 'var(--danger, #dc2626)';
+        deleteBtn.onclick = () => deleteService(service.id);
+        actionsCell.appendChild(deleteBtn);
+
+        row.appendChild(actionsCell);
         tbody.appendChild(row);
     });
 }
@@ -390,24 +491,388 @@ function renderServices(services) {
 async function loadServices() {
     try {
         const result = await apiRequest("/services?include_inactive=true");
-        renderServices(result.data || []);
+        servicesList = result.data || [];
+        renderServicesTable(servicesList);
     } catch (error) {
-        renderServices([]);
-        console.error("Unable to load services:", error);
+        showStatus("Unable to load services.", "error");
+        servicesList = [];
+        renderServicesTable([]);
     }
 }
 
-async function loadServicesMap() {
+function openServiceModal(serviceId) {
+    currentServiceId = serviceId;
+    currentServiceAction = serviceId ? 'update' : 'create';
+
+    // Build form HTML
+    const isCreate = !serviceId;
+    const formHtml = `
+        <label for="service-modal-name">Service Name</label>
+        <input type="text" id="service-modal-name" class="mgr-input" placeholder="Enter service name" ${isCreate ? 'required' : ''} value="${serviceId ? '' : ''}">
+        <label for="service-modal-description">Description</label>
+        <textarea id="service-modal-description" class="mgr-input" rows="2" placeholder="Service description">${serviceId ? '' : ''}</textarea>
+        <label for="service-modal-duration">Duration (minutes)</label>
+        <input type="number" id="service-modal-duration" class="mgr-input" min="1" placeholder="60" ${isCreate ? 'required' : ''} value="60">
+        <label for="service-modal-status">Availability</label>
+        <select id="service-modal-status" class="mgr-input">
+            <option value="1" ${serviceId ? '' : 'selected'}>Available</option>
+            <option value="0">Unavailable</option>
+        </select>
+    `;
+
+    if (!modal || !modalTitle || !modalBody) return;
+
+    modalTitle.textContent = isCreate ? "Add Service" : "Edit Service";
+    modalBody.replaceChildren();
+
+    const container = document.createElement('div');
+    container.innerHTML = formHtml;
+    modalBody.appendChild(container);
+
+    // If editing, load existing service data
+    if (!isCreate) {
+        const service = servicesList.find(s => s.id === serviceId);
+        if (service) {
+            document.getElementById("service-modal-name").value = service.service_name || "";
+            document.getElementById("service-modal-description").value = service.description || "";
+            document.getElementById("service-modal-duration").value = service.duration_minutes || 60;
+            document.getElementById("service-modal-status").value = service.is_active === true || Number(service.is_active) === 1 ? '1' : '0';
+        }
+    }
+
+    modalCancel.textContent = 'Cancel';
+    modalCancel.onclick = () => { modal?.close(); currentServiceId = null; currentServiceAction = null; };
+
+    // Remove existing confirm button
+    const existingConfirm = modalBody.querySelector('.service-confirm-btn');
+    if (existingConfirm) existingConfirm.remove();
+
+    const confirmBtn = document.createElement('button');
+    confirmBtn.textContent = isCreate ? 'Add Service' : 'Save Changes';
+    confirmBtn.className = 'mgr-btn mgr-btn-primary service-confirm-btn';
+    confirmBtn.style.marginTop = '16px';
+    confirmBtn.onclick = () => {
+        if (isCreate) {
+            executeCreateService();
+        } else {
+            executeUpdateService();
+        }
+        modal?.close();
+        currentServiceId = null;
+        currentServiceAction = null;
+    };
+    modalBody.appendChild(confirmBtn);
+
+    if (!modal.open) modal.showModal();
+}
+
+async function executeCreateService() {
+    const name = document.getElementById("service-modal-name").value;
+    const description = document.getElementById("service-modal-description").value;
+    const duration = document.getElementById("service-modal-duration").value;
+    const isActive = document.getElementById("service-modal-status").value === '1';
+
+    if (!name || trim(name) === '') {
+        showStatus("Service name is required.", "error");
+        return;
+    }
+
+    if (!duration || !/^\d+$/.test(duration) || parseInt(duration, 10) <= 0) {
+        showStatus("Duration must be a positive number.", "error");
+        return;
+    }
+
     try {
-        const result = await apiRequest("/services?include_inactive=true");
-        const services = result.data || [];
-        servicesMap = {};
-        services.forEach(s => {
-            servicesMap[s.id] = s.service_name || `Service #${s.id}`;
+        await apiRequest("/services", {
+            method: "POST",
+            body: JSON.stringify({
+                service_name: name,
+                duration_minutes: parseInt(duration, 10),
+                description: description || null,
+                is_active: isActive,
+            }),
         });
+        showStatus("Service created successfully.", "success");
+        await loadServices();
+        await loadServicesMap();
     } catch (error) {
-        servicesMap = {};
-        console.error("Unable to load services map:", error);
+        showStatus(error.message || "Failed to create service.", "error");
+    }
+}
+
+async function executeUpdateService() {
+    if (!currentServiceId) return;
+
+    const name = document.getElementById("service-modal-name").value;
+    const description = document.getElementById("service-modal-description").value;
+    const duration = document.getElementById("service-modal-duration").value;
+    const isActive = document.getElementById("service-modal-status").value === '1';
+
+    if (!name || trim(name) === '') {
+        showStatus("Service name is required.", "error");
+        return;
+    }
+
+    try {
+        await apiRequest(`/services/${currentServiceId}`, {
+            method: "PUT",
+            body: JSON.stringify({
+                service_name: name,
+                duration_minutes: parseInt(duration, 10),
+                description: description || null,
+                is_active: isActive,
+            }),
+        });
+        showStatus("Service updated successfully.", "success");
+        await loadServices();
+        await loadServicesMap();
+    } catch (error) {
+        showStatus(error.message || "Failed to update service.", "error");
+    }
+}
+
+async function toggleServiceStatus(serviceId, isActive) {
+    const newStatus = !isActive;
+    const actionLabel = newStatus ? 'activate' : 'deactivate';
+
+    if (!confirm(`Are you sure you want to ${actionLabel} this service?`)) {
+        return;
+    }
+
+    try {
+        await apiRequest(`/services/${serviceId}`, {
+            method: "PUT",
+            body: JSON.stringify({
+                is_active: newStatus,
+            }),
+        });
+        showStatus(`Service ${newStatus ? 'activated' : 'deactivated'} successfully.`, "success");
+        await loadServices();
+        await loadServicesMap();
+    } catch (error) {
+        showStatus(error.message || `Failed to ${actionLabel} service.`, "error");
+    }
+}
+
+async function deleteService(serviceId) {
+    const service = servicesList.find(s => s.id === serviceId);
+    const serviceName = service ? service.service_name : 'this service';
+
+    if (!confirm(`Are you sure you want to delete "${serviceName}"? Services with appointment history cannot be deleted.`)) {
+        return;
+    }
+
+    try {
+        await apiRequest(`/services/${serviceId}`, {
+            method: "DELETE",
+        });
+        showStatus("Service deleted successfully.", "success");
+        await loadServices();
+        await loadServicesMap();
+    } catch (error) {
+        showStatus(error.message || "Failed to delete service.", "error");
+    }
+}
+
+/* =========================================
+   CUSTOMER MANAGEMENT
+   ========================================= */
+
+let customersList = [];
+let currentCustomerId = null;
+
+async function loadCustomers() {
+    const tbody = document.getElementById("customers-tbody");
+    if (!tbody) return;
+
+    try {
+        const result = await apiRequest("/customers");
+        customersList = result.data || [];
+        renderCustomersTable(customersList);
+    } catch (error) {
+        showStatus("Unable to load customers.", "error");
+        customersList = [];
+        renderCustomersTable([]);
+    }
+}
+
+function renderCustomersTable(customers) {
+    const tbody = document.getElementById("customers-tbody");
+    if (!tbody) return;
+
+    tbody.replaceChildren();
+
+    if (!Array.isArray(customers) || !customers.length) {
+        renderEmptyRow(tbody, 5, "No customers found.");
+        return;
+    }
+
+    customers.forEach(customer => {
+        const row = document.createElement("tr");
+
+        const isActive = customer.account_status === 'ACTIVE';
+        const statusLabel = isActive ? 'Active' : 'Inactive';
+        const statusClass = isActive ? 'mgr-status-success' : 'mgr-status-danger';
+
+        const values = [
+            customer.full_name || '--',
+            customer.email || customer.phone_number || '--',
+            customer.order_count || 0,
+            customer.appointment_count || 0,
+            statusLabel
+        ];
+
+        values.forEach((value, index) => {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            if (index === 4) {
+                cell.className = statusClass;
+                cell.style.fontWeight = '600';
+            }
+            row.appendChild(cell);
+        });
+
+        const actionsCell = document.createElement("td");
+        actionsCell.style.display = 'flex';
+        actionsCell.style.gap = '4px';
+        actionsCell.style.flexWrap = 'wrap';
+        actionsCell.style.justifyContent = 'center';
+
+        const detailsBtn = document.createElement("button");
+        detailsBtn.textContent = 'Details';
+        detailsBtn.className = 'mgr-btn mgr-btn-outline';
+        detailsBtn.style.fontSize = '11px';
+        detailsBtn.style.padding = '4px 8px';
+        detailsBtn.onclick = () => viewCustomerDetails(customer.user_id);
+        actionsCell.appendChild(detailsBtn);
+
+        const statusBtn = document.createElement("button");
+        statusBtn.textContent = isActive ? 'Deactivate' : 'Activate';
+        statusBtn.className = 'mgr-btn ' + (isActive ? 'mgr-btn-outline' : 'mgr-btn-primary');
+        statusBtn.style.fontSize = '11px';
+        statusBtn.style.padding = '4px 8px';
+        statusBtn.onclick = () => toggleCustomerStatus(customer.user_id, customer.account_status);
+        actionsCell.appendChild(statusBtn);
+
+        row.appendChild(actionsCell);
+        tbody.appendChild(row);
+    });
+}
+
+async function loadCustomersWithFilters() {
+    const searchInput = document.getElementById("customers-search");
+    const searchTerm = searchInput ? searchInput.value.toLowerCase() : '';
+
+    const filtered = customersList.filter(customer => {
+        const fullName = (customer.full_name || '').toLowerCase();
+        const email = (customer.email || '').toLowerCase();
+        const phone = (customer.phone_number || '').toLowerCase();
+        return fullName.includes(searchTerm) || email.includes(searchTerm) || phone.includes(searchTerm);
+    });
+
+    renderCustomersTable(filtered);
+}
+
+async function toggleCustomerStatus(customerId, currentStatus) {
+    const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const actionLabel = newStatus === 'ACTIVE' ? 'activate' : 'deactivate';
+
+    if (!confirm(`Are you sure you want to ${actionLabel} this customer?`)) {
+        return;
+    }
+
+    try {
+        await apiRequest(`/customers/${customerId}/status`, {
+            method: "PUT",
+            body: JSON.stringify({ account_status: newStatus }),
+        });
+        showStatus(`Customer ${newStatus === 'ACTIVE' ? 'activated' : 'deactivated'} successfully.`, "success");
+        await loadCustomers();
+    } catch (error) {
+        showStatus(error.message || `Failed to ${actionLabel} customer.`, "error");
+    }
+}
+
+async function viewCustomerDetails(customerId) {
+    const customer = customersList.find(c => c.user_id === customerId);
+    if (!customer) {
+        showStatus('Customer details not available.', 'error');
+        return;
+    }
+
+    try {
+        // Fetch orders and appointments in parallel
+        const [ordersResult, appointmentsResult] = await Promise.all([
+            apiRequest(`/customers/${customerId}/orders`),
+            apiRequest(`/customers/${customerId}/appointments`)
+        ]);
+
+        const orders = ordersResult.data || [];
+        const appointments = appointmentsResult.data || [];
+
+const ordersHtml = orders.length
+    ? orders.map(o => `
+        <tr>
+            <td>#${o.order_id}</td>
+            <td>${o.created_at || '--'}</td>
+            <td>${escapeHtml(o.product_name || 'N/A')}</td>
+            <td>${o.agreed_price !== null && o.agreed_price !== undefined
+                ? parseFloat(o.agreed_price).toFixed(2)
+                : '--'}</td>
+            <td>${escapeHtml(o.order_status || '--')}</td>
+        </tr>
+    `).join('')
+    : '<tr><td colspan="5">No orders found.</td></tr>';
+    const appointmentsHtml = appointments.length
+    ? appointments.map(a => `
+        <tr>
+            <td>#${a.id}</td>
+            <td>${a.appointment_date || '--'} ${a.start_time || ''}</td>
+            <td>${escapeHtml(a.service_name || 'N/A')}</td>
+            <td>${escapeHtml(a.status || '--')}</td>
+        </tr>
+    `).join('')
+    : '<tr><td colspan="4">No appointments found.</td></tr>';
+
+        const detailContent = `
+            <div style="margin-bottom: 16px;">
+                <strong>Name:</strong> ${escapeHtml(customer.full_name || '--')}<br>
+                <strong>Username:</strong> ${escapeHtml(customer.username || '--')}<br>
+                <strong>Email:</strong> ${escapeHtml(customer.email || '--')}<br>
+                <strong>Phone:</strong> ${escapeHtml(customer.phone_number || '--')}<br>
+                <strong>Status:</strong> <span style="font-weight: 600;">${customer.account_status}</span><br>
+                <strong>Member since:</strong> ${customer.created_at || '--'}
+            </div>
+            <h4 style="margin: 16px 0 8px 0; font-size: 14px;">Order History</h4>
+            <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left; padding: 4px;">Order</th>
+                        <th style="text-align: left; padding: 4px;">Date</th>
+                        <th style="text-align: left; padding: 4px;">Product</th>
+                        <th style="text-align: left; padding: 4px;">Price</th>
+                        <th style="text-align: left; padding: 4px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>${ordersHtml}</tbody>
+            </table>
+            <h4 style="margin: 16px 0 8px 0; font-size: 14px;">Appointment History</h4>
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left; padding: 4px;">Appointment</th>
+                        <th style="text-align: left; padding: 4px;">Date & Time</th>
+                        <th style="text-align: left; padding: 4px;">Product</th>
+                        <th style="text-align: left; padding: 4px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>${appointmentsHtml}</tbody>
+            </table>
+        `;
+
+        openActionModal('Customer Details', detailContent, 'Close', () => {});
+    } catch (error) {
+        showStatus(error.message || 'Failed to load customer details.', 'error');
     }
 }
 
@@ -1244,6 +1709,7 @@ if (refreshButton) {
         await loadAppointments();
         await loadWorkers();
         await loadOrders();
+        await loadCustomers();
     } catch (error) {
         showStatus(
             error.message || "Unable to load manager dashboard.",
@@ -1293,11 +1759,7 @@ logoutButton?.addEventListener("click", async () => {
 
 primaryAction?.addEventListener("click", () => {
     if (activeSection === "services") {
-        showSection("services");
-        openNoticeModal(
-            "Add Service",
-            "Service creation requires connecting the backend POST /services endpoint."
-        );
+        openServiceModal(null);
         return;
     }
 
@@ -1311,13 +1773,6 @@ document.getElementById("create-task-btn")?.addEventListener("click", () => {
     openNoticeModal(
         "Create Task",
         "Task creation requires a task management API, which is not yet available."
-    );
-});
-
-document.getElementById("create-service-btn")?.addEventListener("click", () => {
-    openNoticeModal(
-        "Add Service",
-        "Service creation requires a backend POST /services endpoint."
     );
 });
 
@@ -1377,6 +1832,43 @@ workerModalSave?.addEventListener("click", () => {
 
 workerModal?.addEventListener("click", (event) => {
     if (event.target === workerModal) closeWorkerModal();
+});
+
+// Service management event listeners
+const servicesSearchInput = document.getElementById("services-search");
+const servicesStatusSelect = document.getElementById("services-status");
+const createServiceBtn = document.getElementById("create-service-btn");
+
+servicesSearchInput?.addEventListener("input", () => {
+    loadServicesWithFilters();
+});
+
+servicesStatusSelect?.addEventListener("change", () => {
+    loadServicesWithFilters();
+});
+
+createServiceBtn?.addEventListener("click", () => {
+    openServiceModal(null);
+});
+
+// Primary action button for services section
+primaryAction?.addEventListener("click", () => {
+    if (activeSection === "services") {
+        openServiceModal(null);
+        return;
+    }
+
+    openNoticeModal(
+        "Action Unavailable",
+        "This action is not connected to a backend operation yet."
+    );
+});
+
+// Customer management event listeners
+const customersSearchInput = document.getElementById("customers-search");
+
+customersSearchInput?.addEventListener("input", () => {
+    loadCustomersWithFilters();
 });
 
 // Order management event listeners

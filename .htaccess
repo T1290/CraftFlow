@@ -1,0 +1,55 @@
+# CraftFlow — deny public access to sensitive files and internal directories.
+# Place at the project root (DocumentRoot-relative).
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Deny dotfiles (.env, .git, .htaccess itself, etc.) except ACME challenges.
+    RewriteCond %{REQUEST_URI} !/\.well-known [NC]
+    RewriteRule (^|/)\. - [F,L]
+
+    # Deny internal development, test, docs, vendor, and storage directories.
+    RewriteRule ^(docs|evidence|tools|database|tests|storage|vendor|node_modules|\.git)(/|$) - [F,L]
+</IfModule>
+
+# Deny sensitive file types and named configuration/test files.
+<IfModule mod_authz_core.c>
+    <FilesMatch "(?i)\.(log|sql|sqlite|db|md|dist|ini|sh|bat|ps1|env|lock)$">
+        Require all denied
+    </FilesMatch>
+    <FilesMatch "(?i)^(composer\.(json|lock)|phpunit\.xml|test_database\.php|package(-lock)?\.json|\.env.*)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+# Legacy Apache 2.2 fallback (not used on Apache 2.4, kept for portability).
+<IfModule !mod_authz_core.c>
+    <FilesMatch "(?i)\.(log|sql|sqlite|db|md|dist|ini|sh|bat|ps1|env|lock)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+    <FilesMatch "(?i)^(composer\.(json|lock)|phpunit\.xml|test_database\.php|package(-lock)?\.json|\.env.*)$">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------------
+# Security headers for static frontend assets and pages.
+# (API JSON responses set their own headers in App\Core\Response.)
+# ---------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set X-Frame-Options "DENY"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+
+    # HSTS only when the request arrives over HTTPS.
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on'"
+
+    # API responses already carry a deny-all CSP from the application; only
+    # apply the page CSP to HTML documents.
+    <FilesMatch "\.html$">
+        Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    </FilesMatch>
+</IfModule>

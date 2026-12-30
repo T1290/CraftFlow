@@ -10,7 +10,9 @@ use App\Core\Database;
 use Doctrine\DBAL\Exception as DBALException;
 
 use App\Repositories\UserRepository;
+use App\Services\EmailVerificationService;
 use App\Services\PasswordResetService;
+use App\Services\RateLimiter;
 /**
  * Auth Controller
  *
@@ -39,6 +41,18 @@ class AuthController extends Controller
             return;
         }
 
+        // Per-IP attempt cap, checked before credential verification so
+        // distributed guessing is throttled without revealing account existence.
+        if (!$this->rateLimiter()->attempt(
+            'login_ip',
+            $this->clientIp(),
+            $this->envInt('AUTH_LOGIN_IP_MAX', 30),
+            $this->envInt('AUTH_LOGIN_IP_WINDOW', 300)
+        )) {
+            $this->tooManyRequests($this->envInt('AUTH_LOGIN_IP_WINDOW', 300));
+            return;
+        }
+
         try {
             $conn = Database::getConnection();
 
@@ -49,6 +63,20 @@ class AuthController extends Controller
             );
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
+                // Count only failed attempts per username; the counter is
+                // cleared on successful login below. Applied identically for
+                // unknown usernames so account existence is not revealed.
+                $failWindow = $this->envInt('AUTH_LOGIN_FAIL_WINDOW', 900);
+                if (!$this->rateLimiter()->attempt(
+                    'login_fail',
+                    $this->loginKey($username),
+                    $this->envInt('AUTH_LOGIN_FAIL_MAX', 5),
+                    $failWindow
+                )) {
+                    $this->tooManyRequests($failWindow);
+                    return;
+                }
+
                 $this->response->error(
                     'Invalid credentials',
                     Response::UNAUTHORIZED
@@ -56,10 +84,13 @@ class AuthController extends Controller
                 return;
             }
 
-            // Check if worker account is deactivated
-            if ($user['role'] === 'WORKER' && $user['account_status'] === 'INACTIVE') {
+            // Successful login resets the failed-attempt counter.
+            $this->rateLimiter()->clear('login_fail', $this->loginKey($username));
+
+            // Deactivated accounts cannot log in, regardless of role.
+            if ($user['account_status'] === 'INACTIVE') {
                 $this->response->error(
-                    'Your account has been deactivated by the workshop administrator. Please contact the administrator for assistance.',
+                    'Your account has been deactivated. Please contact the administrator for assistance.',
                     Response::FORBIDDEN
                 );
                 return;
@@ -87,7 +118,6 @@ class AuthController extends Controller
 
             $this->response->success([
                 'user' => $userData,
-                'token' => session_id(),
             ], 'Login successful');
 
         } catch (DBALException $e) {
@@ -102,6 +132,18 @@ class AuthController extends Controller
 
     public function register(): void
     {
+        // Per-IP registration cap to restrict automated account creation.
+        $regWindow = $this->envInt('AUTH_REGISTER_IP_WINDOW', 3600);
+        if (!$this->rateLimiter()->attempt(
+            'register_ip',
+            $this->clientIp(),
+            $this->envInt('AUTH_REGISTER_IP_MAX', 10),
+            $regWindow
+        )) {
+            $this->tooManyRequests($regWindow);
+            return;
+        }
+
         $fullName = $this->input('full_name');
         $username = $this->input('username');
         $email = $this->input('email');
@@ -138,6 +180,27 @@ if ($password !== $confirmPassword) {
         if (strlen($password) < 6) {
             $this->response->error(
                 'Password must be at least 6 characters',
+                Response::UNPROCESSABLE_ENTITY
+            );
+            return;
+        }
+
+        // bcrypt silently truncates input beyond 72 bytes; reject instead of
+        // creating a password whose tail is ignored.
+        if (strlen($password) > 72) {
+            $this->response->error(
+                'Password must not exceed 72 bytes',
+                Response::UNPROCESSABLE_ENTITY
+            );
+            return;
+        }
+
+        if (!is_string($fullName) || strlen($fullName) > 100
+            || !is_string($username) || strlen($username) > 50
+            || (is_string($email) && $email !== '' && strlen($email) > 100)
+            || (is_string($phoneNumber) && $phoneNumber !== '' && strlen($phoneNumber) > 20)) {
+            $this->response->error(
+                'One or more fields exceed the maximum allowed length',
                 Response::UNPROCESSABLE_ENTITY
             );
             return;
@@ -202,6 +265,18 @@ if ($password !== $confirmPassword) {
 
             $userId = (int) $conn->lastInsertId();
 
+            // Send a real email-verification link when an email was provided.
+            // Best-effort: registration still succeeds if SMTP is unavailable,
+            // and the response honestly reports whether the email was sent.
+            $verificationEmailSent = false;
+            if (is_string($email) && trim($email) !== '') {
+                try {
+                    $verificationEmailSent = (new EmailVerificationService())->sendForUser($userId);
+                } catch (\Throwable $e) {
+                    error_log('CraftFlow verification email dispatch failed.');
+                }
+            }
+
             $this->logAudit(
                 $userId,
                 'CREATE',
@@ -213,6 +288,7 @@ if ($password !== $confirmPassword) {
                 'user_id' => $userId,
                 'username' => $username,
                 'role' => $role,
+                'verification_email_sent' => $verificationEmailSent,
             ], 'Registration successful', Response::CREATED);
 
         } catch (DBALException $e) {
@@ -250,9 +326,9 @@ if ($password !== $confirmPassword) {
         return;
     }
 
-    if (strlen($newPassword) < 6) {
+    if (strlen($newPassword) < 6 || strlen($newPassword) > 72) {
         $this->response->error(
-            'New password must be at least 6 characters',
+            'New password must be between 6 and 72 bytes',
             Response::UNPROCESSABLE_ENTITY
         );
         return;
@@ -326,8 +402,27 @@ if ($password !== $confirmPassword) {
                 'user',
                 $userId ?? 0
             );
+        }
 
-            $this->app->clearUser();
+        $this->app->clearUser();
+
+        // Fully destroy the session so the session ID cannot be reused.
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+
+        // Expire the session cookie using the same parameters it was set with.
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', [
+                'expires' => time() - 42000,
+                'path' => $params['path'],
+                'domain' => $params['domain'],
+                'secure' => $params['secure'],
+                'httponly' => $params['httponly'],
+                'samesite' => $params['samesite'] ?? 'Lax',
+            ]);
         }
 
         $this->response->success(
@@ -466,6 +561,53 @@ if ($password !== $confirmPassword) {
             ['user' => $this->user],
             'User profile retrieved'
         );
+    }
+
+    /**
+     * Shared file-based rate limiter (same implementation used by
+     * PasswordResetService). Fails open if storage is unavailable.
+     */
+    private function rateLimiter(): RateLimiter
+    {
+        return new RateLimiter();
+    }
+
+    /**
+     * Client IP from the connection only. X-Forwarded-For is intentionally
+     * ignored because it is client-controllable unless a trusted proxy
+     * overwrites it.
+     */
+    private function clientIp(): string
+    {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        return is_string($ip) && $ip !== '' ? $ip : 'unknown';
+    }
+
+    /**
+     * Normalize the username used as a rate-limit bucket key.
+     */
+    private function loginKey(string $username): string
+    {
+        return mb_strtolower(trim($username));
+    }
+
+    private function envInt(string $key, int $default): int
+    {
+        $value = $_ENV[$key] ?? null;
+        if ($value === null || $value === '') {
+            return $default;
+        }
+        $int = filter_var($value, FILTER_VALIDATE_INT);
+        return $int !== false && $int > 0 ? $int : $default;
+    }
+
+    private function tooManyRequests(int $retryAfterSeconds): void
+    {
+        Response::json([
+            'success' => false,
+            'message' => 'Too many attempts. Please try again later.',
+            'errors' => null,
+        ], 429, ['Retry-After' => (string) $retryAfterSeconds]);
     }
 
     private function logAudit(

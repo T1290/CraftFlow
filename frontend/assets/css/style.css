@@ -400,18 +400,6 @@ input {
     margin-top: 4px;
 }
 
-.forgot-link-row {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: -6px;
-}
-
-.reset-fields-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
 /* Messages */
 
 .form-message {

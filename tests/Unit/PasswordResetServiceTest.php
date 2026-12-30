@@ -309,7 +309,7 @@ final class PasswordResetServiceTest extends TestCase
     {
         $email = MailService::buildPasswordResetEmail(
             '<script>alert(1)</script>',
-            'http://localhost/CraftFlow/frontend/index.html?reset_token=' . str_repeat('a', 64),
+            'http://localhost/CraftFlow/frontend/pages/index.html?token=' . str_repeat('a', 64),
             15
         );
 
@@ -319,7 +319,7 @@ final class PasswordResetServiceTest extends TestCase
 
     private function extractTokenFromEmail(string $text): string
     {
-        $matched = preg_match('/reset_token=([a-f0-9]{64})/', $text, $matches);
+        $matched = preg_match('/[?&]token=([a-f0-9]{64})/', $text, $matches);
         self::assertSame(1, $matched, 'Reset URL token missing from email body.');
         return $matches[1];
     }

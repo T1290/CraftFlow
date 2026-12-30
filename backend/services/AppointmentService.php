@@ -26,13 +26,17 @@ class AppointmentService
     private AppointmentStatusHistoryRepository $historyRepo;
     private ServiceRepository $serviceRepo;
     private Connection $db;
+    private ?NotificationService $notifications = null;
+    private SlotLock $slotLock;
 
-    public function __construct()
+    public function __construct(?NotificationService $notifications = null, ?SlotLock $slotLock = null)
     {
         $this->appointmentRepo = new AppointmentRepository();
         $this->historyRepo = new AppointmentStatusHistoryRepository();
         $this->serviceRepo = new ServiceRepository();
         $this->db = Database::getConnection();
+        $this->notifications = $notifications;
+        $this->slotLock = $slotLock ?? new SlotLock();
     }
 
     /**
@@ -70,9 +74,15 @@ class AppointmentService
      */
     public function create(array $data): Appointment
     {
-        $this->db->beginTransaction();
+        // Serialize all appointment writes for this date: the workshop-wide
+        // conflict check spans every worker, so the date is the lock resource.
+        $lockKey = 'appt-date:' . (string) ($data['appointment_date'] ?? '');
+        $this->slotLock->acquire($lockKey);
 
         try {
+            $this->db->beginTransaction();
+
+            try {
             // Validate service exists
             $service = $this->serviceRepo->findById((int) $data['service_id']);
             if (!$service || !$service->isActive) {
@@ -143,9 +153,12 @@ if ($this->appointmentRepo->hasConflict(
             $this->db->commit();
 
             return $appointment;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
+            } catch (\Throwable $e) {
+                $this->db->rollBack();
+                throw $e;
+            }
+        } finally {
+            $this->slotLock->release($lockKey);
         }
     }
 
@@ -213,6 +226,14 @@ if ($this->appointmentRepo->hasConflict(
             $this->historyRepo->create($history);
 
             $this->db->commit();
+
+            $this->notify(
+                (int) $appointment->customerId,
+                'Appointment confirmed',
+                'Your appointment has been confirmed.',
+                'appointment',
+                $id
+            );
 
             return $appointment;
         } catch (\Throwable $e) {
@@ -282,6 +303,14 @@ public function reject(
 
             $this->db->commit();
 
+            $this->notify(
+                (int) $appointment->customerId,
+                'Appointment rejected',
+                'Your appointment request was rejected: ' . $reason,
+                'appointment',
+                $id
+            );
+
             return $appointment;
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -297,9 +326,15 @@ public function reject(
      */
     public function reschedule(int $id, array $data, ?int $customerId = null, ?int $managerId = null): Appointment
     {
-        $this->db->beginTransaction();
+        // Serialize writes for the target date — the moved appointment will
+        // occupy a slot there and must not race a concurrent booking.
+        $lockKey = 'appt-date:' . (string) ($data['appointment_date'] ?? '');
+        $this->slotLock->acquire($lockKey);
 
         try {
+            $this->db->beginTransaction();
+
+            try {
             $appointment = $this->appointmentRepo->findById($id);
             if (!$appointment) {
                 throw new \InvalidArgumentException('Appointment not found');
@@ -371,6 +406,18 @@ if ($workerId !== null) {
             'The selected worker is not available at the new time'
         );
     }
+} else {
+    // Unassigned appointments are workshop-wide bookings, matching create().
+    if ($this->appointmentRepo->hasWorkshopConflict(
+        $data['appointment_date'],
+        $data['start_time'],
+        $data['end_time'],
+        $id
+    )) {
+        throw new \InvalidArgumentException(
+            'The requested time slot is not available'
+        );
+    }
 }
 
             $oldStatus = $appointment->status;
@@ -422,10 +469,25 @@ if ($workerId !== null) {
 
             $this->db->commit();
 
-            return $this->appointmentRepo->findById($id) ?? $appointment;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
+            $updated = $this->appointmentRepo->findById($id) ?? $appointment;
+
+            if ($managerId !== null) {
+                $this->notify(
+                    (int) $updated->customerId,
+                    'Appointment rescheduled',
+                    'Your appointment was rescheduled to ' . $updated->appointmentDate . ' ' . $updated->startTime . '.',
+                    'appointment',
+                    $id
+                );
+            }
+
+            return $updated;
+            } catch (\Throwable $e) {
+                $this->db->rollBack();
+                throw $e;
+            }
+        } finally {
+            $this->slotLock->release($lockKey);
         }
     }
 
@@ -494,6 +556,25 @@ if ($workerId !== null) {
 
             $this->db->commit();
 
+            if ($userRole === 'MANAGER') {
+                $this->notify(
+                    (int) $appointment->customerId,
+                    'Appointment cancelled',
+                    'Your appointment was cancelled' . ($reason ? ': ' . $reason : '.'),
+                    'appointment',
+                    $id
+                );
+            }
+            if ($appointment->assignedUserId !== null) {
+                $this->notify(
+                    (int) $appointment->assignedUserId,
+                    'Appointment cancelled',
+                    'An assigned appointment was cancelled' . ($userRole === 'CUSTOMER' ? ' by the customer' : '') . '.',
+                    'appointment',
+                    $id
+                );
+            }
+
             return $appointment;
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -555,6 +636,14 @@ if ($workerId !== null) {
 
             $this->db->commit();
 
+            $this->notify(
+                (int) $appointment->customerId,
+                'Appointment completed',
+                'Your appointment has been marked as completed.',
+                'appointment',
+                $id
+            );
+
             return $appointment;
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -611,6 +700,14 @@ if ($workerId !== null) {
 
             $this->db->commit();
 
+            $this->notify(
+                (int) $appointment->customerId,
+                'Appointment marked as no-show',
+                'Your appointment was marked as a no-show.',
+                'appointment',
+                $id
+            );
+
             return $appointment;
         } catch (\Throwable $e) {
             $this->db->rollBack();
@@ -623,9 +720,21 @@ if ($workerId !== null) {
      */
     public function assignWorker(int $id, int $workerId, int $managerId): Appointment
     {
-        $this->db->beginTransaction();
+        // Resolve the appointment's date first so the date-scoped slot lock
+        // can be taken BEFORE opening the transaction (never hold a DB
+        // transaction while waiting on a file lock).
+        $probe = $this->appointmentRepo->findById($id);
+        if (!$probe) {
+            throw new \InvalidArgumentException('Appointment not found');
+        }
+
+        $lockKey = 'appt-date:' . (string) $probe->appointmentDate;
+        $this->slotLock->acquire($lockKey);
 
         try {
+            $this->db->beginTransaction();
+
+            try {
             $appointment = $this->appointmentRepo->findById($id);
             if (!$appointment) {
                 throw new \InvalidArgumentException('Appointment not found');
@@ -637,6 +746,11 @@ if ($workerId !== null) {
                 throw new \InvalidArgumentException(
                     'Cannot reschedule an appointment with status ' . $appointment->status
                 );
+            }
+
+            // Target must be an existing, ACTIVE account with the WORKER role.
+            if (!$this->isActiveWorker($workerId)) {
+                throw new \InvalidArgumentException('Invalid worker assignment');
             }
 
             // Check worker availability
@@ -678,10 +792,21 @@ if ($workerId !== null) {
 
             $this->db->commit();
 
+            $this->notify(
+                $workerId,
+                'New appointment assigned',
+                'You have been assigned to an appointment on ' . $appointment->appointmentDate . '.',
+                'appointment',
+                $id
+            );
+
             return $this->appointmentRepo->findById($id) ?? $appointment;
-        } catch (\Throwable $e) {
-            $this->db->rollBack();
-            throw $e;
+            } catch (\Throwable $e) {
+                $this->db->rollBack();
+                throw $e;
+            }
+        } finally {
+            $this->slotLock->release($lockKey);
         }
     }
 
@@ -773,5 +898,18 @@ if ($workerId !== null) {
         );
 
         return $worker !== false;
+    }
+
+    /**
+     * Best-effort notification dispatch. Never breaks the business operation.
+     */
+    private function notify(int $userId, string $title, string $message, ?string $type = null, ?int $referenceId = null): void
+    {
+        try {
+            $this->notifications ??= new NotificationService();
+            $this->notifications->create($userId, $title, $message, $type, $referenceId);
+        } catch (\Throwable $e) {
+            error_log('Notification dispatch failed: ' . $e->getMessage());
+        }
     }
 }

@@ -84,7 +84,7 @@ final class PasswordResetIntegrationTest extends TestCase
         self::assertSame(PasswordResetService::GENERIC_REQUEST_MESSAGE, $msg);
         self::assertCount(1, $this->sentEmails);
 
-        $matched = preg_match('/reset_token=([a-f0-9]{64})/', $this->sentEmails[0]['text'], $m);
+        $matched = preg_match('/[?&]token=([a-f0-9]{64})/', $this->sentEmails[0]['text'], $m);
         self::assertSame(1, $matched);
         $rawToken = $m[1];
 

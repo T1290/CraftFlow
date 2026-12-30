@@ -1,0 +1,20 @@
+/* ==========================================================================
+   CraftFlow — Customer role ("Spellseeker"): Gold & Violet
+   Role identity layered on the shared design system.
+   ========================================================================== */
+
+body[data-role='customer'] .sidebar {
+  background: linear-gradient(180deg, #12101a, #0c0a12);
+}
+body[data-role='customer'] .brand-mark {
+  background: linear-gradient(135deg, #d4a437, #8b5cf6);
+}
+body[data-role='customer'] .kpi-icon:nth-child(4n+2),
+body[data-role='customer'] .kpi-card:nth-child(4n+2) .kpi-icon {
+  color: #c4b5fd;
+  background: var(--color-secondary-soft);
+}
+body[data-role='customer'] .feature-icon {
+  color: #c4b5fd;
+  background: var(--color-secondary-soft);
+}

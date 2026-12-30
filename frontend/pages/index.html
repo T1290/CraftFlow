@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="CraftFlow — Custom Orders and Workshop Operations Management System" />
+  <title>CraftFlow | From Custom Orders to Completed Products</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../assets/css/tokens.css" />
+  <link rel="stylesheet" href="../assets/css/base.css" />
+  <link rel="stylesheet" href="../assets/css/layout.css" />
+</head>
+<body data-role="customer">
+
+  <!-- ==========================================================
+       WELCOME / LANDING SCREEN
+  =========================================================== -->
+  <div id="welcome-screen">
+
+    <nav class="landing-nav" aria-label="Main navigation">
+      <div class="landing-nav-inner">
+        <a class="brand" href="#">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+          </span>
+          <span>CraftFlow<small>Workshop Operations</small></span>
+        </a>
+        <div class="landing-links">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How It Works</a>
+          <button type="button" class="btn btn-ghost btn-sm" id="nav-login-btn">Sign In</button>
+          <button type="button" class="btn btn-primary btn-sm" id="nav-register-btn">Get Started</button>
+        </div>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <div class="hero-inner">
+        <span class="hero-eyebrow">CraftFlow Portal</span>
+        <h1>Custom Craftsmanship,<br /><span class="hl">Built to Order</span></h1>
+        <p class="lead">
+          Commission bespoke workshop orders, book consultations, track production,
+          and settle ETB payments — all in one enchanted workspace for customers,
+          craftsmen, and managers.
+        </p>
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary" id="get-started-btn">
+            Start Custom Order <span aria-hidden="true">&rarr;</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="go-login-btn" style="border-color:var(--color-border);color:var(--color-text);">
+            Sign In to Your Account
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <section class="section" id="features">
+      <div class="section-inner">
+        <div class="section-head">
+          <h2>Everything the Workshop Needs</h2>
+          <p>One platform connecting customers, production workers, and the workshop manager.</p>
+        </div>
+        <div class="feature-grid">
+          <div class="card feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </span>
+            <h3>Custom Orders</h3>
+            <p>Describe your piece — dimensions, materials, colors, and special requests — and track it from request to completion.</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </span>
+            <h3>Appointments</h3>
+            <p>Book consultations, measurements, and workshop visits with live availability checking and manager approval.</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+            </span>
+            <h3>ETB Payments</h3>
+            <p>Submit deposits and installments via Telebirr, bank transfer, or cash — verified by the workshop before confirmation.</p>
+          </div>
+          <div class="card feature-card">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>
+            </span>
+            <h3>Live Tracking</h3>
+            <p>Follow order status, production progress, appointment schedules, and payment balances in real time.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="section-inner">
+        <div class="section-head">
+          <h2>How It Works</h2>
+          <p>From first request to final pickup in three steps.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="card step-card">
+            <span class="step-num">1</span>
+            <div>
+              <h3>Submit Request</h3>
+              <p>Describe your custom order or book an appointment with the workshop.</p>
+            </div>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">2</span>
+            <div>
+              <h3>Track Production</h3>
+              <p>Follow pricing, production status, appointments, and payment verification.</p>
+            </div>
+          </div>
+          <div class="card step-card">
+            <span class="step-num">3</span>
+            <div>
+              <h3>Pickup &amp; Finish</h3>
+              <p>Settle the remaining balance and collect your finished piece.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <div class="footer-inner">
+        <div class="footer-col">
+          <a class="brand" href="#" style="margin-bottom:12px;">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+            </span>
+            <span>CraftFlow</span>
+          </a>
+          <p>From Custom Orders to Completed Products. A workshop operations platform for customers, workers, and managers.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Portal</h4>
+          <ul>
+            <li><button type="button" class="btn btn-ghost btn-sm" id="footer-login-btn" style="padding-left:0;">Sign In</button></li>
+            <li><button type="button" class="btn btn-ghost btn-sm" id="footer-register-btn" style="padding-left:0;">Create Account</button></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Services</h4>
+          <ul>
+            <li>Custom Woodworking</li>
+            <li>Metal Fabrication</li>
+            <li>Upholstery &amp; Textiles</li>
+            <li>Restoration</li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Workshop</h4>
+          <p>Injibara.Amhara, Ethiopia</p>
+          <p>Mon–Sat · 08:30 AM – 05:30 PM</p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; 2026 CraftFlow. All rights reserved.</span>
+        <span>Built on Trust, Delivered on Time.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==========================================================
+       AUTH SCREEN (login / register / forgot / reset)
+  =========================================================== -->
+  <main id="auth-screen" class="auth-split hidden">
+
+    <!-- Brand panel -->
+    <section class="auth-brand-panel" aria-label="About CraftFlow">
+      <div>
+        <a class="brand" href="#">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+          </span>
+          <span>CraftFlow<small>Workshop Operations</small></span>
+        </a>
+        <div class="auth-pitch">
+          <h2>One Portal for the Whole Workshop</h2>
+          <p>Customers commission custom pieces, workers track production, and managers run operations — connected from quote to pickup.</p>
+        </div>
+        <div class="auth-points">
+          <div class="auth-point">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            </span>
+            <div><strong>Custom Orders</strong><span>Request bespoke builds and follow live status.</span></div>
+          </div>
+          <div class="auth-point">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            </span>
+            <div><strong>Appointments</strong><span>Book consultations with availability checks.</span></div>
+          </div>
+          <div class="auth-point">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <div><strong>Secure Accounts</strong><span>Session-protected access for every role.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="auth-brand-foot">
+        <span>&copy; 2026 CraftFlow Operations</span>
+        <span class="status-dot">All systems operational</span>
+      </div>
+    </section>
+
+    <!-- Auth panel -->
+    <section class="auth-main">
+      <div class="auth-card">
+        <div class="mobile-brand">
+          <span class="brand" style="font-size:var(--text-base);">
+            <span class="brand-mark" style="width:30px;height:30px;" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+            </span>
+            CraftFlow
+          </span>
+          <button type="button" class="btn btn-ghost btn-sm" id="mobile-back-to-welcome">&larr; Welcome</button>
+        </div>
+
+        <button type="button" class="btn btn-ghost btn-sm auth-back" id="back-to-welcome">&larr; Back to Home</button>
+
+        <h1 id="auth-title">Sign In</h1>
+        <p class="auth-sub" id="auth-description">Sign in to access your workspace.</p>
+
+        <!-- Login -->
+        <form id="login-form" class="auth-form" novalidate>
+          <div class="field">
+            <label for="login-username">Username</label>
+            <input class="input" type="text" id="login-username" name="username" placeholder="Enter your username" autocomplete="username" required />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input class="input" type="password" id="login-password" name="password" placeholder="Enter your password" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" id="login-password-toggle" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-ghost btn-sm" id="show-forgot-password">Forgot password?</button>
+          </div>
+          <div id="login-message" class="form-message" role="alert" aria-live="polite"></div>
+          <button type="submit" class="btn btn-primary btn-block" id="login-btn">Sign In <span aria-hidden="true">&rarr;</span></button>
+          <p class="auth-alt">New to CraftFlow? <button type="button" class="btn btn-ghost btn-sm" id="show-register" style="padding:2px 6px;">Create an account</button></p>
+          <p class="auth-alt"><button type="button" class="btn btn-ghost btn-sm" id="show-verify" style="padding:2px 6px;">Verify your email</button></p>
+        </form>
+
+        <!-- Register -->
+        <form id="register-form" class="auth-form hidden" novalidate>
+          <div class="field">
+            <label for="register-name">Full Name</label>
+            <input class="input" type="text" id="register-name" name="full_name" placeholder="Enter your full name" autocomplete="name" required />
+          </div>
+          <div class="field">
+            <label for="register-username">Username</label>
+            <input class="input" type="text" id="register-username" name="username" placeholder="Choose a username" autocomplete="username" required />
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="register-email">Email Address</label>
+              <input class="input" type="email" id="register-email" name="email" placeholder="Enter your email" autocomplete="email" />
+            </div>
+            <div class="field">
+              <label for="register-phone">Phone Number</label>
+              <input class="input" type="tel" id="register-phone" name="phone_number" placeholder="09..." autocomplete="tel" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label for="register-password">Password</label>
+              <div class="password-wrap">
+                <input class="input" type="password" id="register-password" name="password" placeholder="Minimum 6 characters" minlength="6" autocomplete="new-password" required />
+                <button type="button" class="password-toggle" id="register-password-toggle" aria-label="Show password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="register-confirm-password">Confirm Password</label>
+              <div class="password-wrap">
+                <input class="input" type="password" id="register-confirm-password" name="confirm_password" placeholder="Re-enter your password" minlength="6" autocomplete="new-password" required />
+                <button type="button" class="password-toggle" id="register-confirm-password-toggle" aria-label="Show confirmation password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="register-message" class="form-message" role="alert" aria-live="polite"></div>
+          <button type="submit" class="btn btn-primary btn-block" id="register-btn">Create Account <span aria-hidden="true">&rarr;</span></button>
+          <p class="auth-alt">Already have an account? <button type="button" class="btn btn-ghost btn-sm" id="show-login" style="padding:2px 6px;">Sign in</button></p>
+        </form>
+
+        <!-- Forgot password -->
+        <form id="forgot-password-form" class="auth-form hidden" novalidate>
+          <div class="field">
+            <label for="forgot-email">Email Address</label>
+            <input class="input" type="email" id="forgot-email" name="email" placeholder="Enter your registered email" autocomplete="email" maxlength="100" required />
+          </div>
+          <p class="small muted">We will send a password reset link to your registered email.</p>
+          <div id="forgot-message" class="form-message" role="alert" aria-live="polite"></div>
+          <button type="submit" class="btn btn-primary btn-block" id="forgot-btn">Send Reset Link</button>
+          <p class="auth-alt"><button type="button" class="btn btn-ghost btn-sm" id="forgot-back-to-login" style="padding:2px 6px;">&larr; Back to Sign In</button></p>
+        </form>
+
+        <!-- Reset password -->
+        <form id="reset-password-form" class="auth-form hidden" novalidate>
+          <div id="reset-message" class="form-message" role="alert" aria-live="polite"></div>
+          <div id="reset-fields-wrap" class="auth-form hidden">
+            <div class="field">
+              <label for="reset-new-password">New Password</label>
+              <div class="password-wrap">
+                <input class="input" type="password" id="reset-new-password" name="new_password" placeholder="Minimum 6 characters" minlength="6" maxlength="72" autocomplete="new-password" required />
+                <button type="button" class="password-toggle" id="reset-new-password-toggle" aria-label="Show new password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="reset-confirm-password">Confirm New Password</label>
+              <div class="password-wrap">
+                <input class="input" type="password" id="reset-confirm-password" name="confirm_password" placeholder="Re-enter your new password" minlength="6" maxlength="72" autocomplete="new-password" required />
+                <button type="button" class="password-toggle" id="reset-confirm-password-toggle" aria-label="Show confirmation password" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="reset-btn">Reset Password</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block hidden" id="reset-request-new-btn">Request a New Reset Link</button>
+          <p class="auth-alt"><button type="button" class="btn btn-ghost btn-sm" id="reset-back-to-login" style="padding:2px 6px;">&larr; Back to Sign In</button></p>
+        </form>
+
+        <!-- Verify email -->
+        <div id="verify-email-panel" class="auth-form hidden">
+          <div id="verify-message" class="form-message" role="alert" aria-live="polite"></div>
+          <div id="verify-resend-wrap" class="hidden">
+            <div class="field">
+              <label for="verify-resend-email">Email Address</label>
+              <input class="input" type="email" id="verify-resend-email" name="email" placeholder="Enter your registered email" autocomplete="email" maxlength="100" />
+            </div>
+            <p class="small muted">If your account is eligible, a new verification link will be sent.</p>
+            <button type="button" class="btn btn-secondary btn-block" id="verify-resend-btn">Resend Verification Email</button>
+            <div id="verify-resend-message" class="form-message" role="alert" aria-live="polite"></div>
+          </div>
+          <p class="auth-alt"><button type="button" class="btn btn-ghost btn-sm" id="verify-back-to-login" style="padding:2px 6px;">&larr; Back to Sign In</button></p>
+        </div>
+
+        <p class="small faint" style="margin-top:22px;text-align:center;">Your account information is protected by session security.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="../js/app.js"></script>
+</body>
+</html>

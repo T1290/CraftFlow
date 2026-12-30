@@ -1,0 +1,23 @@
+/* ==========================================================================
+   CraftFlow — Manager role ("Arch-Mage"): Indigo & Cyan
+   Role identity layered on the shared design system.
+   ========================================================================== */
+
+body[data-role='manager'] .sidebar {
+  background: linear-gradient(180deg, #0e1220, #0a0d16);
+}
+body[data-role='manager'] .brand-mark {
+  background: linear-gradient(135deg, #818cf8, #22d3ee);
+}
+body[data-role='manager'] .kpi-card:nth-child(4n+2) .kpi-icon {
+  color: #67e8f9;
+  background: var(--color-accent-soft);
+}
+body[data-role='manager'] .kpi-card:nth-child(4n+3) .kpi-icon {
+  color: #fbbf24;
+  background: var(--color-warning-soft);
+}
+body[data-role='manager'] .feature-icon {
+  color: #67e8f9;
+  background: var(--color-accent-soft);
+}

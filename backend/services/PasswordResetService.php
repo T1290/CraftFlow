@@ -274,7 +274,7 @@ class PasswordResetService
      */
     public function buildResetUrl(string $rawToken): string
     {
-        return rtrim($this->appUrl, '/') . '/frontend/index.html?reset_token=' . rawurlencode($rawToken);
+        return rtrim($this->appUrl, '/') . '/frontend/pages/index.html?token=' . rawurlencode($rawToken);
     }
 
     private function isValidTokenFormat(string $token): bool
